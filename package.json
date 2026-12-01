@@ -1,7 +1,8 @@
 {
   "name": "codex-dragongirl",
   "productName": "Codex DragonGirl",
-  "version": "1.8.8",
+  "desktopName": "dragongirl.desktop",
+  "version": "1.8.9",
   "author": "Hey、小怪兽",
   "homepage": "https://github.com/InhamiRei/Codex-DragonGirl",
   "repository": {

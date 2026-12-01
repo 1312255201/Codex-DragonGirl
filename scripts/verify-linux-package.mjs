@@ -25,16 +25,30 @@ try {
   execFileSync('dpkg-deb', ['-x', deb, debRoot]);
   const debApp = path.join(debRoot, 'opt', 'Codex DragonGirl');
   await verifyReleasePayload(root, path.join(debApp, 'resources/app'), version, null);
+  // 启动器文件名称在升级前后保持一致，主题目录安装标准大小的龙娘图标。
+  const desktop = await fs.readFile(path.join(debRoot, 'usr/share/applications/dragongirl.desktop'), 'utf8');
+  assert.match(desktop, /^StartupWMClass=dragongirl$/m);
+  assert.match(desktop, /^Icon=dragongirl$/m);
+  const icon = await fs.readFile(path.join(debRoot, 'usr/share/icons/hicolor/256x256/apps/dragongirl.png'));
+  assert.equal(icon.readUInt32BE(16), 256);
+  assert.equal(icon.readUInt32BE(20), 256);
 
   // AppImage 的解包校验可以在无 FUSE 挂载权限的 CI 中执行。
   execFileSync(appImage, ['--appimage-extract'], { cwd: temporary, stdio: ['ignore', 'ignore', 'inherit'] });
   const imageApp = path.join(temporary, 'squashfs-root');
   await verifyReleasePayload(root, path.join(imageApp, 'resources/app'), version, null);
 
-  // 分别启动两个成品携带的 Electron，确认它们的窗口与统计能一起工作。
+  // 每个成品使用独立的测试进程。CI 再为它们分别创建 X11 会话，隔离原生鼠标和窗口焦点。
   const smoke = path.join(root, 'scripts/linux-smoke.mjs');
-  execFileSync(process.execPath, [smoke, path.join(debApp, manifest.executable), path.join(imageApp, manifest.executable)],
-    { cwd: root, stdio: 'inherit', timeout: 120_000 });
+  const useXvfb = process.argv.includes('--xvfb');
+  for (const application of [debApp, imageApp]) {
+    const args = [process.execPath, smoke, path.join(application, manifest.executable)];
+    const [command, ...parameters] = useXvfb
+      ? ['xvfb-run', '-a', '-s', '-screen 0 1440x900x24 -dpi 96', 'dbus-run-session', '--',
+        'sh', '-c', 'openbox & exec "$@"', 'sh', ...args]
+      : args;
+    execFileSync(command, parameters, { cwd: root, stdio: 'inherit', timeout: 90_000 });
+  }
   console.log('Linux 成品的摘要、包内版本、运行文件及桌面冒烟验证通过。');
 } finally {
   await fs.rm(temporary, { recursive: true, force: true });
