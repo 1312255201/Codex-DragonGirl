@@ -119,4 +119,40 @@ test('Windows 原生桥读取窗口并仅公开环境白名单', { skip: process
   assert.deepEqual(hosts.find(({ pid }) => pid === child.pid)?.windows.map(w => w.id), [restored.windows[0].id]);
   assert.deepEqual(peer?.windows.map(w => w.id), [otherId]);
   assert.equal((await fs.realpath(peer.home)).toLowerCase(), (await fs.realpath(otherHome)).toLowerCase());
+
+  // 系统文件框使用不可见的所有者，同进程的真实聊天窗口保持启用。
+  async function waitForFixtureFile(name) {
+    const file = path.join(otherHome, name);
+    const deadline = Date.now() + 6000;
+    while (Date.now() < deadline) {
+      const value = await fs.readFile(file, 'utf8').catch(() => null);
+      if (value !== null) return value;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('等待测试窗口超时：' + name);
+  }
+  function panelSnapshot() {
+    const result = spawnSync(bridge, ['--once'], { encoding: 'utf8', timeout: 5000 });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+  await fs.writeFile(path.join(otherHome, 'command'), 'open-save-dialog');
+  try {
+    const picker = JSON.parse(await waitForFixtureFile('save-dialog.json'));
+    assert.equal(picker.windowClass, '#32770');
+    assert.equal(picker.ownerVisible, false);
+    assert.equal(picker.hostEnabled, true);
+    const snapshot = panelSnapshot();
+    assert.ok(snapshot.windowOrder.map(String).includes(picker.id), '保存对话框必须实际可见');
+    const current = snapshot.processes.find(p => p.pid === other.pid);
+    assert.deepEqual(current.windows.map(w => w.id), [otherId], '保存对话框不应成为跟随目标');
+    assert.equal(current.modalOpen, true);
+    assert.equal(snapshot.processes.find(p => p.pid === child.pid).modalOpen, false, '其他实例应保持正常');
+  } finally {
+    await fs.writeFile(path.join(otherHome, 'cancel-save-dialog'), '');
+  }
+  await waitForFixtureFile('save-dialog-closed');
+  const reopened = panelSnapshot().processes.find(p => p.pid === other.pid);
+  assert.deepEqual(reopened.windows.map(w => w.id), [otherId]);
+  assert.equal(reopened.modalOpen, false);
 });
