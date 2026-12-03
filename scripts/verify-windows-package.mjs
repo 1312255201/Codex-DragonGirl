@@ -38,7 +38,10 @@ try {
   const code = path.join(path.dirname(executable), 'resources/app');
   await verifyReleasePayload(root, code, manifest.version, '.exe');
   // Windows 发行组件还需验证 PE 文件头，文件名和扩展名不能代替架构检查。
-  for (const binary of [executable, path.join(code, 'native/bin/dragongirl-native.exe'), path.join(code, 'native/bin/dragongirl-startup.exe')]) {
+  for (const binary of [
+    executable,
+    ...['dragongirl-native.exe', 'dragongirl-startup.exe', 'dragongirl-mouse.node'].map(name => path.join(code, 'native/bin', name)),
+  ]) {
     if (await peMachine(binary) !== 0x8664)
       throw new Error('Windows 二进制不是有效的 x64 PE 文件');
   }
@@ -76,6 +79,7 @@ try {
   // 发行验收记录明确列出新角色检查，避免只有源码检查通过而成品遗漏素材。
   report.checks.push('首次默认龙娘与角色切换', '三十帧 1254 像素动作、配色和几何一致', '四个角色的眨眼与视线、麻吕眼眶和脸部逐像素保持固定');
   report.checks.push('实际安装包侧栏版本、陪伴配置切换与原版部件、龙娘瞳色与重启恢复', '可可萝和康娜的完成、失败与任务台词', '账号测智界面与本地协议');
+  report.checks.push('另存为期间隐藏角色并在取消后恢复', 'Codex 失焦后单击角色仍可打开气泡');
   report.checks.push('NSIS 安装包 SHA-256', '更新提示、下载校验、关闭弹窗后继续下载与安装操作');
   report.checks.push('重置卡悬停、滚动跟随、键盘访问、滚出视口与后台刷新');
   report.checks.push('三分钟音效导入、波形裁剪与播放、修复及升级后保留音效分配');

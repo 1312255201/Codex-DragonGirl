@@ -312,10 +312,27 @@ async function checkWindowsSwitching(host, cover) {
     assert.equal(await count(), before + 1, '角色的不透明部分也把点击交给了宿主');
   } finally { await send(host, 'end-input'); }
 
-  // 让另一个应用处于前台，同时露出宿主上的气泡位置，走真实完成通知和系统鼠标消息。
+  // Codex 失焦但角色仍露出时，检查窗口外层不会吞掉第一次按下，并用一次系统点击打开气泡。
   await application.evaluate(() => globalThis.__dragonGirlApp.companion.hideBubble());
   await sizeCover(hostX + Math.round(hostWidth * .16));
   await clickWindow(cover);
+  await expectStack(host, cover, true, false);
+  try {
+    const face = probes[1];
+    await send(host, 'hover-input ' + face.x + ' ' + face.y);
+    await until(() => application.evaluate(() => globalThis.__dragonGirlApp.companion.interactive.get('character')),
+      'Codex 失焦后角色可见像素没有解除鼠标穿透');
+    await send(host, 'mouse-activate ' + ids.character);
+    assert.equal(await fs.readFile(path.join(host.directory, 'mouse-activation'), 'utf8'), '3',
+      '角色外层窗口必须接收按下并保留当前前台焦点（MA_NOACTIVATE）');
+    await send(host, 'click-input ' + ids.character);
+    await until(async () => (await companionState()).windows.bubble.visible, 'Codex 失焦后第一次点击角色没有打开气泡');
+    await send(host, 'foreground');
+    assert.equal(await fs.readFile(path.join(host.directory, 'foreground'), 'utf8'), cover.id, '点击角色改变了前台焦点');
+  } finally { await send(host, 'end-input'); }
+
+  // 保持另一个应用在前台，随后验证真正的任务完成气泡仍能把焦点交回 Codex。
+  await application.evaluate(() => globalThis.__dragonGirlApp.companion.hideBubble());
   await application.evaluate(() => {
     const { monitor, companion } = globalThis.__dragonGirlApp;
     monitor.emit('notice', { home: companion.instanceId, event: 'complete', dialogueKind: 'complete' });
@@ -375,6 +392,31 @@ async function checkDashboardCover(host) {
 
 // 非模态面板继续正常遮挡角色；模态框禁用宿主时收起，且聚焦最大化窗口应保留其大小。
 async function checkWindowsPanels(host) {
+  // 真实「另存为」使用不可见所有者且主窗保持启用。成品必须收起两扇窗口，取消后回原处。
+  const original = (await companionState()).character;
+  await application.evaluate(() => globalThis.__dragonGirlApp.companion.showBubble('文件对话框验收', 'speech'));
+  await until(async () => (await companionState()).windows.bubble.visible, '打开另存为前气泡还未显示');
+  await send(host, 'open-save-dialog');
+  try {
+    const picker = await until(async () => JSON.parse(await fs.readFile(path.join(host.directory, 'save-dialog.json'), 'utf8')
+      .catch(() => 'null')), '未打开 Windows 另存为对话框');
+    assert.equal(picker.windowClass, '#32770');
+    assert.equal(picker.hostEnabled, true);
+    assert.equal(picker.ownerVisible, false);
+    await until(async () => {
+      const snapshot = systemState(host.child.pid);
+      const state = await companionState();
+      return snapshot.order.includes(picker.id) && snapshot.host?.modalOpen
+        && String(snapshot.host.windows[0]?.id) === host.id && state.follow.mode
+        && !state.windows.character.visible && !state.windows.bubble.visible;
+    }, '另存为对话框打开时角色和气泡没有收起');
+  } finally { await fs.writeFile(path.join(host.directory, 'cancel-save-dialog'), ''); }
+  const restored = await until(async () => {
+    const state = await companionState();
+    return state.windows.character.visible && String(state.follow.frame?.id) === host.id && state;
+  }, '取消另存为后角色未恢复跟随聊天主窗');
+  assert.deepEqual(restored.character, original, '取消另存为后角色位置改变');
+
   for (const command of ['owned-panel', 'modal-panel']) {
     await send(host, command);
     const panel = await fs.readFile(path.join(host.directory, 'panel-id'), 'utf8');
@@ -817,6 +859,8 @@ try {
   report.checks.push('同进程管理页遮挡角色与气泡并保留焦点');
   if (!isMac) report.checks.push('Windows 大型非模态面板、阻塞对话框与最大化宿主聚焦', '真实点击透明角落交给宿主、脸部打开气泡',
     '同进程置顶工具窗实际遮挡角色与气泡，主窗最小化时收起，聚焦恢复原主窗',
+    'Windows 另存为期间收起角色和气泡，取消后原位恢复',
+    'Codex 失焦时实点角色一次打开气泡并保留当前前台焦点',
     '完成气泡静默弹出，实点一次切回准确的跟随窗口并收起');
   await fs.mkdir(path.join(root, '.artifacts'), { recursive: true });
   await fs.writeFile(path.join(root, '.artifacts/follow-report.json'), JSON.stringify(report, null, 2));

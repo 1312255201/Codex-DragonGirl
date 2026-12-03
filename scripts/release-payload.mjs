@@ -87,6 +87,8 @@ async function releaseFiles(root, nativeExtension) {
     ...audioFiles.map((name) => path.join('assets/audio', name)),
     ...(nativeExtension === null ? [] : ['dragongirl-native', 'dragongirl-startup']
       .map((name) => path.join('native/bin', name + nativeExtension))),
+    // 只有 Windows 的角色需要拦截鼠标激活消息。
+    ...(nativeExtension === '.exe' ? [path.join('native/bin', 'dragongirl-mouse.node')] : []),
   ];
 }
 

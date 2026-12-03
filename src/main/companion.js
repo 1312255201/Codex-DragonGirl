@@ -10,6 +10,7 @@ import {
   app,
 } from 'electron';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   characterSize,
@@ -38,6 +39,7 @@ import { PrayerWave } from './prayer-wave.js';
 import { recoverWindowRenderer } from './window-recovery.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const require = createRequire(import.meta.url);
 const ORIGIN = 'dragon://app';
 const SHORTCUT = 'CommandOrControl+Shift+Alt+D';
 const RECT_KEYS = ['x', 'y', 'width', 'height'];
@@ -199,6 +201,16 @@ export class Companion {
         webSecurity: true,
       },
     });
+    // Windows 的角色窗口会丢弃部分后台按下。显示前接管原生鼠标激活，角色仍不抢焦点。
+    if (process.platform === 'win32' && view === 'character') {
+      try {
+        const input = require(path.join(ROOT, 'native/bin/dragongirl-mouse.node'));
+        input.keepMouseActivationInactive(window.getNativeWindowHandle());
+      } catch (error) {
+        window.destroy();
+        throw error;
+      }
+    }
     window.setAlwaysOnTop(!(this.followMode || this.suppressedByFollow), 'floating');
     if (process.platform === 'darwin')
       window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
