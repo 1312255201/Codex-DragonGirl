@@ -30,6 +30,14 @@ internal static class WindowFixture
     // 检查夹具面板实际的 Win32 所有者，确保测试不会被宿主的附属窗口过滤提前满足。
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int maximum);
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
     // 窗口扩展样式是 32 位标志，直接读取系统值验证 WS_EX_TOOLWINDOW。
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLong(IntPtr window, int index);
@@ -174,6 +182,42 @@ internal static class WindowFixture
         return menu;
     }
 
+    // 文件框拥有独立的 STA 和不可见所有者，聊天主窗口保持启用。只取消夹具自己的文件框。
+    private static void OpenSaveDialog(IntPtr host, string directory)
+    {
+        var thread = new System.Threading.Thread(delegate() {
+            using (var owner = new Form())
+            using (var dialog = new SaveFileDialog { InitialDirectory = directory, FileName = "fixture.txt", RestoreDirectory = true })
+            using (var timer = new Timer { Interval = 50 })
+            {
+                IntPtr parent = owner.Handle;
+                bool reported = false;
+                timer.Tick += delegate {
+                    IntPtr popup = GetLastActivePopup(parent);
+                    if (popup == parent || !IsWindowVisible(popup) || GetWindow(popup, 4) != parent) return;
+                    if (!reported)
+                    {
+                        var name = new System.Text.StringBuilder(64);
+                        GetClassName(popup, name, name.Capacity);
+                        File.WriteAllText(Path.Combine(directory, "save-dialog.tmp"), "{\"id\":\"" + popup.ToInt64()
+                            + "\",\"windowClass\":\"" + name + "\",\"hostEnabled\":" + (IsWindowEnabled(host) ? "true" : "false")
+                            + ",\"ownerVisible\":" + (IsWindowVisible(parent) ? "true" : "false") + "}");
+                        File.Move(Path.Combine(directory, "save-dialog.tmp"), Path.Combine(directory, "save-dialog.json"));
+                        reported = true;
+                    }
+                    if (File.Exists(Path.Combine(directory, "cancel-save-dialog")))
+                        PostMessage(popup, 0x111, new IntPtr(2), IntPtr.Zero); // WM_COMMAND / IDCANCEL。
+                };
+                timer.Start();
+                dialog.ShowDialog(owner);
+                File.WriteAllText(Path.Combine(directory, "save-dialog-closed"), "closed");
+            }
+        });
+        thread.SetApartmentState(System.Threading.ApartmentState.STA);
+        thread.IsBackground = true;
+        thread.Start();
+    }
+
     // 可选最小化状态用于验证隐藏和聚焦恢复行为。
     [STAThread]
     private static void Main(string[] args)
@@ -267,6 +311,7 @@ internal static class WindowFixture
                 case "drag-left": RecordDrag(form, directory, -120); break;
                 case "glide": GlideHost(form, directory); break;
                 case "open-floating-menu": menu = OpenContextMenu(form, directory); break;
+                case "open-save-dialog": OpenSaveDialog(form.Handle, directory); break;
                 case "close-floating-menu": if (menu != null) menu.Dispose(); menu = null; break;
                 // 面板盖住宿主上的两个取样点，独立显示，使最小化主窗后仍有一个置顶工具窗可见。
                 case "topmost-tool":
