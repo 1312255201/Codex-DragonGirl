@@ -244,15 +244,20 @@ internal static class DragonBridge
         discoveredAt = DateTime.UtcNow;
     }
 
-    // 过滤同进程工具窗、附属面板和菜单，小型最小化窗口仍可供用户从管理页恢复。
-    private static bool CanHost(IntPtr window, Rect rect, bool minimized)
+    private enum HostWindowKind { Other, Host, DialogWithoutVisibleOwner }
+
+    // 无可见所有者的系统文件对话框也可能与主窗口同进程。
+    private static HostWindowKind ClassifyHostWindow(IntPtr window, Rect rect, bool minimized)
     {
-        if (!minimized && (rect.Right - rect.Left < 400 || rect.Bottom - rect.Top < 300)) return false;
-        if ((GetWindowLongPtr(window, -20).ToInt64() & 0x80) != 0) return false; // WS_EX_TOOLWINDOW。
         IntPtr parent = GetWindow(window, 4); // GW_OWNER。
-        if (parent != IntPtr.Zero && IsWindowVisible(parent)) return false;
+        if (parent != IntPtr.Zero && IsWindowVisible(parent)) return HostWindowKind.Other;
         StringBuilder className = new StringBuilder(64);
-        return GetClassName(window, className, className.Capacity) == 0 || className.ToString() != "#32768";
+        GetClassName(window, className, className.Capacity);
+        string name = className.ToString();
+        if (name == "#32770") return HostWindowKind.DialogWithoutVisibleOwner;
+        if (name == "#32768" || (GetWindowLongPtr(window, -20).ToInt64() & 0x80) != 0) return HostWindowKind.Other;
+        if (!minimized && (rect.Right - rect.Left < 400 || rect.Bottom - rect.Top < 300)) return HostWindowKind.Other;
+        return HostWindowKind.Host;
     }
 
     // 发现或聚焦进程只需要最前面的宿主，第一个命中后就结束系统枚举。
@@ -268,7 +273,7 @@ internal static class DragonBridge
             int cloaked;
             if (!includeMinimized && (minimized || DwmGetWindowAttribute(window, 14, out cloaked, 4) == 0 && cloaked != 0)) return true;
             Rect rect;
-            if (!GetWindowRect(window, out rect) || !CanHost(window, rect, minimized)) return true;
+            if (!GetWindowRect(window, out rect) || ClassifyHostWindow(window, rect, minimized) != HostWindowKind.Host) return true;
             found = window;
             return false;
         }, IntPtr.Zero);
@@ -323,6 +328,7 @@ internal static class DragonBridge
         List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
         Dictionary<long, Rect> frames = new Dictionary<long, Rect>();
         var hostsByPid = new Dictionary<uint, List<Dictionary<string, object>>>();
+        var dialogsAboveHost = new HashSet<uint>();
         foreach (ProcessRow row in processes) hostsByPid[(uint)row.Pid] = new List<Dictionary<string, object>>();
         List<long> topmost = new List<long>(), order = new List<long>();
         List<Dictionary<string, object>> normalWindows = new List<Dictionary<string, object>>();
@@ -342,7 +348,11 @@ internal static class DragonBridge
             uint owner;
             GetWindowThreadProcessId(window.Handle, out owner);
             List<Dictionary<string, object>> hosts;
-            if (hostsByPid.TryGetValue(owner, out hosts) && CanHost(window.Handle, window.Bounds, false))
+            if (!hostsByPid.TryGetValue(owner, out hosts)) continue;
+            var kind = ClassifyHostWindow(window.Handle, window.Bounds, false);
+            // EnumWindows 从前向后枚举，另一扇独立主窗口在对话框前面时仍可跟随。
+            if (kind == HostWindowKind.DialogWithoutVisibleOwner && hosts.Count == 0) dialogsAboveHost.Add(owner);
+            if (kind == HostWindowKind.Host)
             {
                 hosts.Add(frame ?? WindowFrame(id, window.Bounds));
                 frames[id] = window.Bounds;
@@ -351,7 +361,8 @@ internal static class DragonBridge
         foreach (ProcessRow row in processes)
         {
             List<Dictionary<string, object>> hosts = hostsByPid[(uint)row.Pid];
-            bool blocked = hosts.Count > 0 && !IsWindowEnabled(new IntPtr((long)hosts[0]["id"]));
+            bool blocked = hosts.Count > 0 && (dialogsAboveHost.Contains((uint)row.Pid)
+                || !IsWindowEnabled(new IntPtr((long)hosts[0]["id"])));
             rows.Add(new Dictionary<string, object> {
                 { "pid", row.Pid }, { "appPath", row.AppPath }, { "home", row.Home },
                 { "networkEnv", row.Network }, { "frontmost", front == (uint)row.Pid },
