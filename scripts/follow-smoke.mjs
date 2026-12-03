@@ -312,10 +312,27 @@ async function checkWindowsSwitching(host, cover) {
     assert.equal(await count(), before + 1, '角色的不透明部分也把点击交给了宿主');
   } finally { await send(host, 'end-input'); }
 
-  // 让另一个应用处于前台，同时露出宿主上的气泡位置，走真实完成通知和系统鼠标消息。
+  // Codex 失焦但角色仍露出时，检查窗口外层不会吞掉第一次按下，并用一次系统点击打开气泡。
   await application.evaluate(() => globalThis.__dragonGirlApp.companion.hideBubble());
   await sizeCover(hostX + Math.round(hostWidth * .16));
   await clickWindow(cover);
+  await expectStack(host, cover, true, false);
+  try {
+    const face = probes[1];
+    await send(host, 'hover-input ' + face.x + ' ' + face.y);
+    await until(() => application.evaluate(() => globalThis.__dragonGirlApp.companion.interactive.get('character')),
+      'Codex 失焦后角色可见像素没有解除鼠标穿透');
+    await send(host, 'mouse-activate ' + ids.character);
+    assert.equal(await fs.readFile(path.join(host.directory, 'mouse-activation'), 'utf8'), '3',
+      '角色外层窗口必须接收按下并保留当前前台焦点（MA_NOACTIVATE）');
+    await send(host, 'click-input ' + ids.character);
+    await until(async () => (await companionState()).windows.bubble.visible, 'Codex 失焦后第一次点击角色没有打开气泡');
+    await send(host, 'foreground');
+    assert.equal(await fs.readFile(path.join(host.directory, 'foreground'), 'utf8'), cover.id, '点击角色改变了前台焦点');
+  } finally { await send(host, 'end-input'); }
+
+  // 保持另一个应用在前台，随后验证真正的任务完成气泡仍能把焦点交回 Codex。
+  await application.evaluate(() => globalThis.__dragonGirlApp.companion.hideBubble());
   await application.evaluate(() => {
     const { monitor, companion } = globalThis.__dragonGirlApp;
     monitor.emit('notice', { home: companion.instanceId, event: 'complete', dialogueKind: 'complete' });
@@ -817,6 +834,7 @@ try {
   report.checks.push('同进程管理页遮挡角色与气泡并保留焦点');
   if (!isMac) report.checks.push('Windows 大型非模态面板、阻塞对话框与最大化宿主聚焦', '真实点击透明角落交给宿主、脸部打开气泡',
     '同进程置顶工具窗实际遮挡角色与气泡，主窗最小化时收起，聚焦恢复原主窗',
+    'Codex 失焦时实点角色一次打开气泡并保留当前前台焦点',
     '完成气泡静默弹出，实点一次切回准确的跟随窗口并收起');
   await fs.mkdir(path.join(root, '.artifacts'), { recursive: true });
   await fs.writeFile(path.join(root, '.artifacts/follow-report.json'), JSON.stringify(report, null, 2));

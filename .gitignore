@@ -8,6 +8,7 @@ npm-debug.log*
 
 output/
 native/bin/
+/native/build/
 
 # 本机配置、账户资料与制作过程文件不进入源码仓库。
 .codex/

@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -34,4 +35,16 @@ const startupArgs = process.platform === 'win32'
     path.join(root, 'native/DragonStartup.swift'), '-o', path.join(root, 'native/bin/dragongirl-startup')];
 const startup = spawnSync(command, startupArgs, options);
 if (startup.status !== 0) process.exit(startup.status || 1);
-console.log('原生窗口桥与启动助手编译完成。');
+// Windows 的鼠标激活回调必须装在 Electron 进程内，按发行版的 Electron 头文件编译。
+if (process.platform === 'win32') {
+  const require = createRequire(import.meta.url);
+  const version = require('electron/package.json').version;
+  const native = path.join(root, 'native');
+  const build = spawnSync(process.execPath, [
+    require.resolve('node-gyp/bin/node-gyp.js'), 'rebuild',
+    '--directory', native, '--arch=x64', '--target=' + version, '--dist-url=https://electronjs.org/headers',
+  ], options);
+  if (build.status !== 0) process.exit(build.status || 1);
+  await fs.copyFile(path.join(native, 'build/Release/dragongirl_mouse.node'), path.join(native, 'bin/dragongirl-mouse.node'));
+}
+console.log('原生组件编译完成。');

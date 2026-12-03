@@ -38,7 +38,10 @@ try {
   const code = path.join(path.dirname(executable), 'resources/app');
   await verifyReleasePayload(root, code, manifest.version, '.exe');
   // Windows 发行组件还需验证 PE 文件头，文件名和扩展名不能代替架构检查。
-  for (const binary of [executable, path.join(code, 'native/bin/dragongirl-native.exe'), path.join(code, 'native/bin/dragongirl-startup.exe')]) {
+  for (const binary of [
+    executable,
+    ...['dragongirl-native.exe', 'dragongirl-startup.exe', 'dragongirl-mouse.node'].map(name => path.join(code, 'native/bin', name)),
+  ]) {
     if (await peMachine(binary) !== 0x8664)
       throw new Error('Windows 二进制不是有效的 x64 PE 文件');
   }

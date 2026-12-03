@@ -27,6 +27,10 @@ internal static class WindowFixture
     // 将标题栏命中的子窗口还原为所属顶层窗口。
     [DllImport("user32.dll")]
     private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    // 测试外层窗口的鼠标激活返回值，避免系统选中 Chromium 子窗口掩盖回归。
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wparam, IntPtr lparam,
+        uint flags, uint timeout, out UIntPtr result);
     // 检查夹具面板实际的 Win32 所有者，确保测试不会被宿主的附属窗口过滤提前满足。
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr window, uint command);
@@ -279,6 +283,16 @@ internal static class WindowFixture
                     if (!form.RectangleToScreen(form.ClientRectangle).Contains(input)) break;
                     if (!probeCursor.HasValue) probeCursor = Cursor.Position;
                     Cursor.Position = input;
+                    break;
+                case "mouse-activate":
+                    IntPtr target = new IntPtr(long.Parse(parts[1]));
+                    UIntPtr activation = UIntPtr.Zero;
+                    const int clientLeftDown = (0x0201 << 16) | 1; // WM_LBUTTONDOWN 与 HTCLIENT。
+                    bool queried = probeCursor.HasValue
+                        && form.RectangleToScreen(form.ClientRectangle).Contains(Cursor.Position)
+                        && GetAncestor(WindowFromPoint(Cursor.Position), 2) == target
+                        && SendMessageTimeout(target, 0x0021, target, new IntPtr(clientLeftDown), 2, 1000, out activation) != IntPtr.Zero;
+                    File.WriteAllText(Path.Combine(directory, "mouse-activation"), queried ? activation.ToUInt64().ToString() : "miss");
                     break;
                 case "click-input":
                     IntPtr hit = GetAncestor(WindowFromPoint(Cursor.Position), 2);
