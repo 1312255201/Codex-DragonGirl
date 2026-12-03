@@ -392,6 +392,31 @@ async function checkDashboardCover(host) {
 
 // 非模态面板继续正常遮挡角色；模态框禁用宿主时收起，且聚焦最大化窗口应保留其大小。
 async function checkWindowsPanels(host) {
+  // 真实「另存为」使用不可见所有者且主窗保持启用。成品必须收起两扇窗口，取消后回原处。
+  const original = (await companionState()).character;
+  await application.evaluate(() => globalThis.__dragonGirlApp.companion.showBubble('文件对话框验收', 'speech'));
+  await until(async () => (await companionState()).windows.bubble.visible, '打开另存为前气泡还未显示');
+  await send(host, 'open-save-dialog');
+  try {
+    const picker = await until(async () => JSON.parse(await fs.readFile(path.join(host.directory, 'save-dialog.json'), 'utf8')
+      .catch(() => 'null')), '未打开 Windows 另存为对话框');
+    assert.equal(picker.windowClass, '#32770');
+    assert.equal(picker.hostEnabled, true);
+    assert.equal(picker.ownerVisible, false);
+    await until(async () => {
+      const snapshot = systemState(host.child.pid);
+      const state = await companionState();
+      return snapshot.order.includes(picker.id) && snapshot.host?.modalOpen
+        && String(snapshot.host.windows[0]?.id) === host.id && state.follow.mode
+        && !state.windows.character.visible && !state.windows.bubble.visible;
+    }, '另存为对话框打开时角色和气泡没有收起');
+  } finally { await fs.writeFile(path.join(host.directory, 'cancel-save-dialog'), ''); }
+  const restored = await until(async () => {
+    const state = await companionState();
+    return state.windows.character.visible && String(state.follow.frame?.id) === host.id && state;
+  }, '取消另存为后角色未恢复跟随聊天主窗');
+  assert.deepEqual(restored.character, original, '取消另存为后角色位置改变');
+
   for (const command of ['owned-panel', 'modal-panel']) {
     await send(host, command);
     const panel = await fs.readFile(path.join(host.directory, 'panel-id'), 'utf8');
@@ -834,6 +859,7 @@ try {
   report.checks.push('同进程管理页遮挡角色与气泡并保留焦点');
   if (!isMac) report.checks.push('Windows 大型非模态面板、阻塞对话框与最大化宿主聚焦', '真实点击透明角落交给宿主、脸部打开气泡',
     '同进程置顶工具窗实际遮挡角色与气泡，主窗最小化时收起，聚焦恢复原主窗',
+    'Windows 另存为期间收起角色和气泡，取消后原位恢复',
     'Codex 失焦时实点角色一次打开气泡并保留当前前台焦点',
     '完成气泡静默弹出，实点一次切回准确的跟随窗口并收起');
   await fs.mkdir(path.join(root, '.artifacts'), { recursive: true });

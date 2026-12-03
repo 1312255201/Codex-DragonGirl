@@ -131,6 +131,7 @@ test('Windows 原生桥读取窗口并仅公开环境白名单', { skip: process
     }
     throw new Error('等待测试窗口超时：' + name);
   }
+  // 每次直接从原生桥读取快照，避免用应用层缓存判断文件框状态。
   function panelSnapshot() {
     const result = spawnSync(bridge, ['--once'], { encoding: 'utf8', timeout: 5000 });
     assert.equal(result.status, 0, result.stderr);

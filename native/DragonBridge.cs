@@ -244,6 +244,7 @@ internal static class DragonBridge
         discoveredAt = DateTime.UtcNow;
     }
 
+    // 区分跟随目标、需要暂停跟随的标准对话框以及普通遮挡窗口。
     private enum HostWindowKind { Other, Host, DialogWithoutVisibleOwner }
 
     // 无可见所有者的系统文件对话框也可能与主窗口同进程。

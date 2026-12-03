@@ -34,12 +34,16 @@ internal static class WindowFixture
     // 检查夹具面板实际的 Win32 所有者，确保测试不会被宿主的附属窗口过滤提前满足。
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr window, uint command);
+    // 从测试用的不可见所有者定位真正打开的文件框。
     [DllImport("user32.dll")]
     private static extern IntPtr GetLastActivePopup(IntPtr owner);
+    // 读取文件框的系统类名，确认测到的是标准对话框。
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int maximum);
+    // 文件框打开时检查原宿主仍可用，避免误走已有的模态分支。
     [DllImport("user32.dll")]
     private static extern bool IsWindowEnabled(IntPtr window);
+    // 异步取消当前测试文件框，由文件框的线程处理关闭。
     [DllImport("user32.dll")]
     private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
     // 窗口扩展样式是 32 位标志，直接读取系统值验证 WS_EX_TOOLWINDOW。
