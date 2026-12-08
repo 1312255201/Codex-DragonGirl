@@ -188,7 +188,9 @@ npm run verify:package
 
 Kanna's expression and gaze overview is in `.artifacts/kanna/expressions.png`. The transparent originals and linework report are in the adjacent `linework/` folder. The full project audit covers syntax, unit tests, and desktop behavior. Find the report and logs in `.artifacts/project-audit/`.
 
-For a release, synchronize the app and lockfile with `npm version <version> --no-git-tag-version`. Run the three-platform release workflow in GitHub Actions or push a `codex/release-v*` packaging branch. It builds Windows x64, Linux x64, and Apple Silicon macOS from the same commit. Use the six verified installers and archives from the **Release** artifact in a draft release. A maintainer publishes it with the `v<version>` tag. Platform artifacts include the build manifests and verification reports.
+For a release, synchronize the app and lockfile with `npm version <version> --no-git-tag-version`. Run the three-platform release workflow in GitHub Actions or push a `codex/release-v*` packaging branch. It builds Windows x64, Linux x64, and Apple Silicon macOS from the same commit.
+
+Attach only the six installable packages, including portable builds, from the **Release** workflow artifact to the draft GitHub Release. The workflow verifies each package’s version, size, and SHA-256 digest. After upload, confirm that GitHub’s SHA-256 digest matches the local digest for each file before publishing with the `v<version>` tag. Keep checksum files such as `SHA256SUMS.txt`, build manifests, build reports, and verification reports locally or in the platform workflow artifacts.
 
 ## Assets and credits
 

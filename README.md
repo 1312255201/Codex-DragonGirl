@@ -203,7 +203,7 @@ npm run verify:package
 
 发版用 `npm version <版本号> --no-git-tag-version` 同步应用与锁文件。在 GitHub Actions 运行「三端发布包」，或推送 `codex/release-v*` 打包分支。工作流从同一个提交并行构建 Windows x64、Linux x64 和 Apple 芯片版 macOS。macOS CI 校验 DMG、ZIP、签名、架构和内容，完整桌面交互可在本机用 `npm run verify:package` 验收。
 
-下载通过版本和 SHA-256 校验的 `Release` 产物，将其中的 6 个安装包上传到草稿 Release，再由维护者以 `v<版本号>` 标签发布。构建清单与验收报告保存在 Actions 的平台产物里。
+GitHub Release 附件只放安装包。从 Actions 的 `Release` 产物中取出已校验版本、大小和 SHA-256 的 6 个安装包（含便携版），上传到草稿 Release。逐个确认 GitHub 显示的 SHA-256 与本地一致后，由维护者以 `v<版本号>` 标签发布。校验清单（如 `SHA256SUMS.txt`）、构建清单、构建报告和验收报告仅保存在本地或 Actions 的平台产物中。
 
 `verify:project` 串行检查语法、单元测试和当前系统的桌面功能，覆盖窗口跟随、启动、位置恢复、声音、气泡、视线、眨眼、开心、伤心、菜单和账号测智。性能回归检查重复推送不重建未变化的卡片、图表和托盘菜单，以及常驻气泡和账号运行状态的及时更新。汇总报告与各项日志位于 `.artifacts/project-audit/`，任意检查失败会返回非零退出码。
 
