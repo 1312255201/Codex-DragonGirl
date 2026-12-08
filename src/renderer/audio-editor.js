@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { clipFrames, encodeClipChunks } from '../shared/audio-clip.js';
 
 // 通过固定编号取得裁剪器控件。
@@ -72,7 +73,7 @@ export class AudioEditor {
     this.dialog.addEventListener('close', () => { if (!this.dialog.open) this.release(); });
     $('audio-preview').onclick = () => void this.preview().catch(() => {
       this.stopPreview();
-      this.message('无法使用音频设备。', true);
+      this.message(t('audio-editor.audio-device-unavailable'), true);
     });
     $('audio-save').onclick = () => void this.commit();
     $('audio-clip-name').oninput = () => this.validate();
@@ -100,7 +101,7 @@ export class AudioEditor {
     for (const tick of this.ticks) tick.textContent = '';
     this.dialog.showModal();
     this.validate();
-    this.message('正在读取音频…');
+    this.message(t('audio-editor.reading-audio'));
     try {
       const bytes = await read();
       if (token !== this.token || !this.dialog.open) return;
@@ -119,7 +120,7 @@ export class AudioEditor {
       $('audio-clip-name').focus();
       $('audio-clip-name').select();
     } catch {
-      if (token === this.token) this.message('无法解码此文件，请选择可播放的音频。', true);
+      if (token === this.token) this.message(t('audio-editor.couldn-t-decode-this-file-choose-a'), true);
     }
   }
 
@@ -150,8 +151,8 @@ export class AudioEditor {
       $(id).disabled = !this.buffer || this.saving;
     for (const id of ['audio-editor-close', 'audio-cancel']) $(id).disabled = this.saving;
     if (!this.buffer) return;
-    if (invalid) this.message('请在音频范围内选择有效的起止时间。', true);
-    else this.message(this.saving ? '正在保存片段…' : `已选 ${duration.toFixed(3)} 秒`);
+    if (invalid) this.message(t('audio-editor.choose-a-valid-start-and-end-within'), true);
+    else this.message(this.saving ? t('audio-editor.saving-clip') : t('audio-editor.selection-sec', { 0: duration.toFixed(3) }));
   }
 
   // 用实际采样帧保留文件末尾，输入栏以毫秒显示且可用键盘微调。
@@ -219,7 +220,7 @@ export class AudioEditor {
       const time = this[handle.dataset.edge], pos = position(time);
       handle.style.left = handleX(pos) + 'px';
       handle.setAttribute('aria-valuenow', time.toFixed(3));
-      handle.setAttribute('aria-valuetext', time.toFixed(3) + ' 秒');
+      handle.setAttribute('aria-valuetext', time.toFixed(3) + t('audio-editor.sec'));
     }
   }
 
@@ -302,7 +303,7 @@ export class AudioEditor {
     if (this.source !== source) return;
     const at = ctx.currentTime;
     source.start(at, offset, duration);
-    $('audio-preview').textContent = '停止试听';
+    $('audio-preview').textContent = t('audio-editor.stop-preview');
     // 用音频时钟把当前采样位置映射到整段录音的波形上。
     const tick = () => {
       const fraction = (offset + ctx.currentTime - at) / this.buffer.duration;
@@ -323,7 +324,7 @@ export class AudioEditor {
     this.previewGain.disconnect();
     this.source = this.previewGain = null;
     this.playhead.hidden = true;
-    $('audio-preview').textContent = '试听选区';
+    $('audio-preview').textContent = t('ui.preview-selection');
   }
 
   // 保存失败保留波形和选区供重试，成功后只刷新音效库。
@@ -340,7 +341,7 @@ export class AudioEditor {
     } catch (error) {
       this.saving = false;
       this.validate();
-      this.message(error.message || '片段保存失败，请重试。', true);
+      this.message(error.message || t('audio-editor.couldn-t-save-the-clip-try-again'), true);
     }
   }
 }

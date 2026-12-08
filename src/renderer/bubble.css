@@ -31,12 +31,12 @@ body[data-layout="completion"] .message {
   color: var(--ink);
   font-size: 13px;
   line-height: 18px;
-  white-space: nowrap;
+  white-space: normal;
 }
-.completion-title { font-size: 15px; line-height: 24px; }
-.completion-details { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 6px; width: 100%; margin: 0; }
-.completion-metric { display: grid; justify-items: center; gap: 2px; }
-.completion-label { color: #77669f; }
+.completion-title { font-size: 15px; line-height: 24px; text-wrap: balance; }
+.completion-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 6px; width: 100%; margin: 0; }
+.completion-metric { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; justify-items: center; }
+.completion-label { color: #77669f; text-wrap: balance; }
 .completion-value { margin: 0; }
 body[data-kind="prayer"] { --prayer-line-height: 20px; }
 body[data-kind="prayer"] .bubble-content { height: min(calc(4 * var(--prayer-line-height)), 100%); overscroll-behavior: contain; overflow-anchor: none; }
@@ -58,7 +58,7 @@ body[data-layout="usage"] .message { width: 160px; white-space: normal; }
 .usage { display: grid; justify-items: center; gap: 4px; width: 100%; }
 .quota { display: grid; width: 100%; --meter-color: var(--text); --meter-track: #f0ecf7; --meter-border: #d4cbe6; }
 .quota-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 13px; }
-.quota-label { min-width: 0; font-size: 12.5px; line-height: 15px; text-align: left; }
+.quota-label { min-width: 0; font-size: 12.5px; line-height: 15px; text-align: left; overflow-wrap: anywhere; }
 .quota-reset { flex-shrink: 0; color: #87769f; font-size: 12.5px; line-height: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .quota-meter { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: 7px; min-height: 17px; }
 .quota-battery { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; height: 7px; }

@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import {
   AUDIO_FILES, AUDIO_GROUPS, audioUrl, eventAudioId, isCustomAudioId, RELEASE_LEAD_SECONDS,
 } from '../shared/audio-library.js';
@@ -58,16 +59,16 @@ export class SoundEngine {
     if (this.buffers.has(id)) return Promise.resolve(this.buffers.get(id));
     if (this.pending.has(id)) return this.pending.get(id);
     const url = audioUrl(id);
-    if (!url) return Promise.reject(new Error('音频不在音效库中'));
+    if (!url) return Promise.reject(new Error(t('audio.audio-file-is-outside-the-sound-library')));
     const loading = this.fetchFile(url)
       .then((response) => {
-        if (!response.ok) throw new Error('本机音效文件缺失');
+        if (!response.ok) throw new Error(t('audio.local-audio-file-is-missing'));
         return response.arrayBuffer();
       })
       .then((bytes) => this.context(false).decodeAudioData(bytes))
       .then((buffer) => {
         if (!Number.isFinite(buffer.duration) || buffer.duration <= 0)
-          throw new Error('音效片段时长无效');
+          throw new Error(t('audio.invalid-audio-clip-duration'));
         this.lastError = null;
         if (isCustomAudioId(id) && (!this.settings.soundEnabled || this.settings.volume === 0)) return buffer;
         if (isCustomAudioId(id) && !this.clickClips?.has(id)) {
@@ -95,7 +96,7 @@ export class SoundEngine {
         const ready = results.every((result) => result.status === 'fulfilled');
         if (!ready && this.warming === warming) {
           this.warming = null;
-          this.lastError = '有音效未就绪，请检查本机音效库';
+          this.lastError = t('audio.some-sounds-are-unavailable-check-the-local');
         }
         return ready;
       });
@@ -145,7 +146,7 @@ export class SoundEngine {
         return start(buffer);
       })
       .catch(() => {
-        if (valid()) this.lastError = '音效无法播放，请检查本机音效库';
+        if (valid()) this.lastError = t('audio.couldn-t-play-sound-check-the-local');
         return false;
       });
   }

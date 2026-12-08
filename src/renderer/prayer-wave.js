@@ -122,6 +122,8 @@ window.dragonGirl.onPrayerWave((point) => {
     finish();
     return;
   }
+  document.documentElement.lang = point.locale;
+  document.title = point.title;
   origin = point;
   if (!frame) frame = requestAnimationFrame(draw);
 });

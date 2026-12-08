@@ -1,3 +1,4 @@
+import { localizedFields } from './i18n.js';
 // 仅记录原项目现有的两组按压音效与九段音频，不包含额外合成音。
 export const AUDIO_SOURCE = Object.freeze({
   repository: 'https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget',
@@ -8,7 +9,7 @@ export const AUDIO_SOURCE = Object.freeze({
 export const AUDIO_FILES = Object.freeze([
   {
     id: 'ya1',
-    label: '小黄鸭·按下',
+    label: 'audio-library.rubber-duck-press',
     sourceFile: 'Ya1.mp3',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/Ya1.mp3',
@@ -19,7 +20,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'ya2',
-    label: '小黄鸭·松开',
+    label: 'audio-library.rubber-duck-release',
     sourceFile: 'Ya2.mp3',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/Ya2.mp3',
@@ -30,7 +31,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'd1',
-    label: '音效一·按下',
+    label: 'audio-library.sound-1-press',
     sourceFile: 'D1.mp3',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/D1.mp3',
@@ -41,7 +42,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'd2',
-    label: '音效一·松开',
+    label: 'audio-library.sound-1-release',
     sourceFile: 'D2.mp3',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/D2.mp3',
@@ -52,7 +53,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'exp_orb',
-    label: '经验球',
+    label: 'audio-library.experience-orb',
     sourceFile: 'minecraft-exp-orb.wav',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/minecraft-exp-orb.wav',
@@ -63,7 +64,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'end_a',
-    label: '任务结束音一',
+    label: 'audio-library.task-finish-sound',
     sourceFile: 'task-end-a.wav',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/task-end-a.wav',
@@ -74,7 +75,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'cost_a',
-    label: '消耗提示',
+    label: 'audio-library.usage-alert',
     sourceFile: 'cost-default.wav',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/cost-default.wav',
@@ -85,7 +86,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'ask_a',
-    label: '提问提示',
+    label: 'audio-library.question-alert',
     sourceFile: 'ask-default.wav',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/ask-default.wav',
@@ -96,7 +97,7 @@ export const AUDIO_FILES = Object.freeze([
   },
   {
     id: 'approve_a',
-    label: '授权提示',
+    label: 'audio-library.approval-alert',
     sourceFile: 'approve-default.wav',
     sourceUrl:
       'https://raw.githubusercontent.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/5247dd6813d6e4430728f39ccc63d43cda046022/assets/approve-default.wav',
@@ -105,12 +106,12 @@ export const AUDIO_FILES = Object.freeze([
     sha256: 'b46fbb0e63b0808755cf8cbeebd1a1dd56574fc0d8eca5df9c22003304800f36',
     localFile: 'b46fbb0e63b0808755cf8cbeebd1a1dd.wav',
   },
-]);
+].map((file) => localizedFields(file, 'label')));
 // 旧版本保存的是点击音效组，迁移旧偏好和衔接原版录音时仍需识别这两对文件。
 export const AUDIO_GROUPS = Object.freeze([
-  { id: 'duck', label: '小黄鸭', press: 'ya1', release: 'ya2' },
-  { id: 'fx1', label: '音效一', press: 'd1', release: 'd2' },
-]);
+  { id: 'duck', label: 'audio-library.rubber-duck', press: 'ya1', release: 'ya2' },
+  { id: 'fx1', label: 'audio-library.sound-1', press: 'd1', release: 'd2' },
+].map((file) => localizedFields(file, 'label')));
 export const DEFAULT_EVENT_SOUNDS = Object.freeze({
   press: 'ya1',
   release: 'ya2',

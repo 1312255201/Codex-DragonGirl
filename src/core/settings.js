@@ -1,3 +1,5 @@
+import { normalizeLocale } from './locales.js';
+import { DEFAULT_BUBBLE_TEMPLATE, DEFAULT_LOCALE } from '../shared/i18n.js';
 import { DEFAULT_EVENT_SOUNDS, eventAudioId } from '../shared/audio-library.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +20,11 @@ const LEGACY_DRAGON_EYE_COLORS = new Map([
 export const SOUND_EVENTS = ['press', 'release', 'complete', 'error', 'question', 'approval', 'quota'];
 export const DEFAULT_SETTINGS = Object.freeze({
   version: 1,
+  locale: DEFAULT_LOCALE,
   mode: 'follow',
+  snowEnabled: true,
+  snowSpeed: 'normal',
+  snowStyle: 'dots',
   selectedHome: '',
   multiplePets: false,
   refreshSeconds: 45,
@@ -46,7 +52,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   bubbleSeconds: 10,
   pinnedBubble: false,
   showProFiveHourQuota: false,
-  bubbleTemplate: '{套餐}\n{额度}\n今日 {今日用量} Tokens',
+  bubbleTemplate: DEFAULT_BUBBLE_TEMPLATE,
   flip: false,
   autoFlip: true,
   motion: true,
@@ -88,6 +94,7 @@ export function normalizeSettings(value = {}, { nativeDesktop = true, startupSup
     v = dictionary(value);
   for (const key of [
     'multiplePets',
+    'snowEnabled',
     'soundEnabled',
     'notifications',
     'subagentNotifications',
@@ -103,6 +110,7 @@ export function normalizeSettings(value = {}, { nativeDesktop = true, startupSup
   ])
     if (typeof v[key] === 'boolean') d[key] = v[key];
   // 旧版登录自启只迁移到原来的行为，不替用户开启新的 Codex 联动。
+  d.locale = normalizeLocale(v.locale);
   d.startupMode = ['manual', 'login', 'codex'].includes(v.startupMode)
     ? v.startupMode : v.launchAtLogin === true ? 'login' : 'manual';
   d.launchAtLogin = d.startupMode === 'login';
@@ -120,6 +128,13 @@ export function normalizeSettings(value = {}, { nativeDesktop = true, startupSup
   ])
     d[key] = number(v[key], d[key], low, high);
   if (['desktop', 'follow'].includes(v.mode)) d.mode = v.mode;
+  // 新速度设置优先；旧版的小雪和大雪分别迁移到慢速和快速。
+  if (['slow', 'normal', 'fast'].includes(v.snowSpeed)) d.snowSpeed = v.snowSpeed;
+  else if (v.snowSpeed === undefined) {
+    if (v.snowSize === 'small') d.snowSpeed = 'slow';
+    if (v.snowSize === 'large') d.snowSpeed = 'fast';
+  }
+  if (['dots', 'crystals'].includes(v.snowStyle)) d.snowStyle = v.snowStyle;
   if (['USD', 'CNY'].includes(v.currency)) d.currency = v.currency;
   for (const key of ['selectedHome', 'characterAsset', 'bubbleTemplate'])
     if (typeof v[key] === 'string') d[key] = v[key].slice(0, 2000);

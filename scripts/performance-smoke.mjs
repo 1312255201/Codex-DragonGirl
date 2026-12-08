@@ -46,7 +46,7 @@ async function measure(applicationRoot, name) {
   const directory = path.join(temporary, name);
   await fs.mkdir(directory, { recursive: true });
   await fs.writeFile(path.join(directory, 'settings.json'), JSON.stringify({
-    mode: 'desktop', pinnedBubble: true, soundEnabled: false, eyeTracking: false, blinkEnabled: false,
+    mode: 'desktop', pinnedBubble: true, soundEnabled: false, eyeTracking: false, blinkEnabled: false, snowEnabled: false,
   }));
   const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_MONITOR_TEST: '1',
     DRAGONGIRL_DATA_DIR: directory, DRAGONGIRL_FIXTURE_HOME: user };

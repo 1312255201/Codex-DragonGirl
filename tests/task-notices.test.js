@@ -265,6 +265,12 @@ test('独立监听跳过旧完成，及时发现短会话且不依赖账本进�
   assert.equal(childUsage.total, 42);
   await monitor.saveSettings({ ...monitor.settings, taskCheckSeconds: 3, subagentNotifications: true });
   assert.equal(monitor.scanTimer, scanTimer);
+  // 单独保存飘雪偏好只推送新设置，已有账本扫描继续沿用原来的计时器。
+  await monitor.saveSettings({ ...monitor.settings, snowEnabled: false, snowSpeed: 'fast', snowStyle: 'crystals' });
+  assert.equal(monitor.scanTimer, scanTimer);
+  // 切换语言也无需重新扫描；后续的任务仍从原来的文件偏移继续读取。
+  await monitor.saveSettings({ ...monitor.settings, locale: 'ja-JP' });
+  assert.equal(monitor.scanTimer, scanTimer);
   await monitor.worker.terminate();
   assert.equal(monitor.workerUnavailable, true);
 

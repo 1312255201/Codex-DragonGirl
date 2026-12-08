@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -73,11 +74,11 @@ export async function downloadAudioLibrary(directory, fetcher = fetch, bundledDi
         redirect: 'error',
         signal: AbortSignal.timeout(30000),
       });
-      if (!response.ok) throw new Error(`下载失败：${file.label}，请检查网络后重试。`);
+      if (!response.ok) throw new Error(t('audio.download-error', { name: file.label }));
       bytes = Buffer.from(await response.arrayBuffer());
     }
     if (!matchesOriginal(bytes, file))
-      throw new Error(`音频校验失败：${file.label}，本机音效未被覆盖。`);
+      throw new Error(t('audio.verify-error', { name: file.label }));
     files.push([file, bytes]);
   }
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
@@ -87,6 +88,6 @@ export async function downloadAudioLibrary(directory, fetcher = fetch, bundledDi
     await fs.rename(target + '.tmp', target);
   }
   const status = await verifyAudioLibrary(directory);
-  if (!status.complete) throw new Error('原声音效修复后校验失败，请重试。');
+  if (!status.complete) throw new Error(t('audio.repair-error'));
   return status;
 }

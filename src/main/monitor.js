@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { EventEmitter } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { spawn } from 'node:child_process';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { SettingsStore, isQuiet } from '../core/settings.js';
 import { discoverHomes, publicInstance } from '../core/instances.js';
 import { readRecentQuota } from '../core/log-snapshot.js';
+import { instanceLabel } from '../shared/presentation.js';
 import { CLI_UNAVAILABLE, CLI_UNAVAILABLE_MESSAGE, GENERIC_RPC_ERROR, readAccount, rpcError } from '../core/rpc.js';
 import { normalizeQuota, AlertTracker } from '../core/quota.js';
 import { dayKey, midnight, nextDay } from '../shared/time.js';
@@ -57,6 +59,8 @@ export class Monitor extends EventEmitter {
     this.taskStartedAt = Date.now();
     this.settings = await this.settingsStore.load();
     if (this.stopped) return;
+    // 以采集器实际读入的设置同步启动语言。
+    this.emit('locale', this.settings.locale);
     try {
       const data = await fs.readFile(path.join(this.directory, 'snapshots.json'), 'utf8');
       const saved = JSON.parse(data);
@@ -136,7 +140,7 @@ export class Monitor extends EventEmitter {
     const disconnected = () => {
       if (this.stopped || this.native !== bridge) return;
       this.native = null;
-      this.nativeError = '窗口桥暂不可用，正在恢复';
+      this.nativeError = t('monitor.window-bridge-unavailable-reconnecting');
       this.processes = this.processes.map(row => ({ ...row, windows: [], frontmost: false }));
       this.windowOrder = [];
       this.normalWindows = [];
@@ -298,7 +302,7 @@ export class Monitor extends EventEmitter {
   refresh(force = false, details = true, reused = null) {
     if (!force && this.manualRefresh) return this.manualRefresh;
     if (this.activeAccountBatch) return this.activeAccountBatch.promise;
-    if (this.stopped) return Promise.reject(new Error('应用正在退出'));
+    if (this.stopped) return Promise.reject(new Error(t('dashboard.the-app-is-closing')));
     const batch = this.activeAccountBatch = { details, results: new Map() };
     batch.promise = this.refreshBatch(force, details, batch.results, reused).finally(() => {
       this.activeAccountBatch = null;
@@ -354,7 +358,7 @@ export class Monitor extends EventEmitter {
   }
   // 账户和账本独立推进，复用进行中的详细查询，只补读本轮未覆盖的账户。
   async refreshAllData() {
-    if (this.stopped) throw new Error('应用正在退出');
+    if (this.stopped) throw new Error(t('dashboard.the-app-is-closing'));
     const pendingBatch = this.activeAccountBatch;
     this.refreshState = { running: true, accountsPending: true, indexPending: true, startedAt: Date.now(), success: 0, failed: 0, total: this.instances.length };
     this.publish();
@@ -381,7 +385,7 @@ export class Monitor extends EventEmitter {
         running: false,
         finishedAt: Date.now(),
         indexedAt: this.indexedAt,
-        indexError: scan.status === 'rejected' ? '本机账本刷新失败' : this.indexError || null,
+        indexError: scan.status === 'rejected' ? t('monitor.couldn-t-refresh-the-local-ledger') : this.indexError || null,
         scanErrors: scan.status === 'fulfilled' ? scan.value.errors : 0,
       };
       this.refreshState = result;
@@ -411,7 +415,7 @@ export class Monitor extends EventEmitter {
       if (quota?.accountId) quota.accountId = digest(quota.accountId);
       const identity = quota?.accountId || prior.identity || null;
       const switched = prior.identity && identity !== prior.identity;
-      const error = response.errors.quota || (!quota ? '服务未返回有效额度' : null);
+      const error = response.errors.quota || (!quota ? t('monitor.the-service-did-not-return-a-valid') : null);
       const failed = !!error;
       const value = {
         quota: quota || (!switched ? prior.quota : null),
@@ -436,7 +440,7 @@ export class Monitor extends EventEmitter {
           const key = `credit:${identity}:${card.expiresAt}`;
           if (!this.alerts.seen.has(key)) {
             this.alerts.seen.add(key);
-            this.notify(instance, { event: 'quota', text: '有重置卡将在 24 小时内到期' });
+            this.notify(instance, { event: 'quota', text: t('monitor.a-reset-credit-expires-within-24-hours') });
           }
         }
       }
@@ -487,7 +491,7 @@ export class Monitor extends EventEmitter {
     if (m.type === 'index-error' && (!m.id || m.operation === 'scan' || m.operation === 'rebuild')) {
       this.scanning = false;
       this.summaryRevision = null;
-      this.indexError = '本机账本扫描失败，请重试刷新';
+      this.indexError = t('monitor.couldn-t-scan-the-local-ledger-refresh');
       this.publish();
     }
     if (m.id) {
@@ -544,7 +548,7 @@ export class Monitor extends EventEmitter {
             this.alerts.seen.add(key);
             this.notify(instance, {
               event: 'quota',
-              text: name === 'token' ? '今日 Tokens 用量达到预算' : '今日参考费用达到预算',
+              text: name === 'token' ? t('monitor.today-s-token-budget-has-been-reached') : t('monitor.today-s-estimated-cost-budget-has-been'),
             });
           }
         }
@@ -552,7 +556,7 @@ export class Monitor extends EventEmitter {
       this.publish();
     } catch {
       this.summaryRevision = null;
-      this.indexError = '本机账本汇总失败，请重试刷新';
+      this.indexError = t('monitor.couldn-t-summarize-the-local-ledger-refresh');
       this.publish();
     }
   }
@@ -611,7 +615,7 @@ export class Monitor extends EventEmitter {
         event: task.status === 'error' ? 'error' : 'complete',
         expression: task.status === 'complete' ? 'happy' : task.status === 'error' ? 'sad' : null,
         turnUsage: task.status === 'complete' ? task.turnUsage : null,
-      } : { event: 'complete', text: '子代理完成' });
+      } : { event: 'complete', text: t('monitor.subagent-completed') });
     }
   }
   // 静音时仍更新数据；额度、预算和子代理提醒保留原文，主任务传结果和表情。
@@ -620,14 +624,14 @@ export class Monitor extends EventEmitter {
       this.emit('notice', {
         ...notice,
         home: instance.id,
-        name: instance.name,
+        name: instanceLabel(instance, this.settings),
         system: this.settings.notifications,
       });
   }
   // 统一查询请求 ID，关闭和错误时拒绝待处理承诺。
   request(type, params = {}) {
-    if (this.stopped) return Promise.reject(new Error('应用正在退出'));
-    if (this.workerUnavailable) return Promise.reject(new Error('统计进程异常，请重新打开应用'));
+    if (this.stopped) return Promise.reject(new Error(t('dashboard.the-app-is-closing')));
+    if (this.workerUnavailable) return Promise.reject(new Error(t('monitor.usage-tracking-stopped-reopen-the-app-to')));
     const id = ++this.requestId;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
@@ -639,7 +643,7 @@ export class Monitor extends EventEmitter {
   workerFailed() {
     this.workerUnavailable = true;
     this.scanning = false;
-    this.indexError = '统计进程异常，请重新打开应用';
+    this.indexError = t('monitor.usage-tracking-stopped-reopen-the-app-to');
     for (const pending of this.pending.values()) pending.reject(new Error(this.indexError));
     this.pending.clear();
     this.publish();
@@ -660,7 +664,7 @@ export class Monitor extends EventEmitter {
           now - log.quota.capturedAt <= QUOTA_FRESH_MS &&
           (!r.identity || r.identity === log.account)
         )
-          quota = { ...log.quota, source: r.identity ? log.quota.source : '会话快照（账户待核实）' };
+          quota = { ...log.quota, source: r.identity ? log.quota.source : t('monitor.session-snapshot-account-unverified') };
         const stale = !quota || now - quota.capturedAt > QUOTA_FRESH_MS;
         const tasks = [...this.activeTasks.values()].filter((t) => t.home === i.id);
         return {
@@ -708,15 +712,18 @@ export class Monitor extends EventEmitter {
   // 采集设置变化后重新配置索引；独立保存瞳色时沿用当前采集状态。
   async saveSettings(value, { refreshUsage = true } = {}) {
     const saved = await this.settingsStore.save(value);
-    const { taskCheckSeconds: oldInterval, subagentNotifications: oldSubagents, ...previous } = this.settings || {};
+    const previous = this.settings || {};
     this.settings = saved;
     if (this.stopped) return this.settings;
-    const { taskCheckSeconds, subagentNotifications, ...current } = saved;
-    if (taskCheckSeconds !== oldInterval) this.configureTaskWorker();
-    if (!subagentNotifications) this.subagentTaskNotices.length = 0;
-    // 单独调节提醒不会重启账本计时器，也不会触发额外的历史目录扫描。
-    const reminderChanged = taskCheckSeconds !== oldInterval || subagentNotifications !== oldSubagents;
-    if (refreshUsage && (!reminderChanged || !isDeepStrictEqual(previous, current))) {
+    // 语言保存后立即通知界面，避免原生菜单等待限频的采集快照。
+    if (saved.locale !== previous.locale) this.emit('locale', saved.locale);
+    if (saved.taskCheckSeconds !== previous.taskCheckSeconds) this.configureTaskWorker();
+    if (!saved.subagentNotifications) this.subagentTaskNotices.length = 0;
+    // 只改界面语言、飘雪或任务提醒时，保存并推送偏好即可，无需重新扫描账本。
+    const independent = ['taskCheckSeconds', 'subagentNotifications', 'snowEnabled', 'snowSpeed', 'snowStyle', 'locale'];
+    const onlyIndependent = independent.some(key => previous[key] !== saved[key]) &&
+      Object.keys(saved).every(key => independent.includes(key) || isDeepStrictEqual(previous[key], saved[key]));
+    if (refreshUsage && !onlyIndependent) {
       // 修改预算等偏好后重新评估提醒，即使日志本身没有新增也要生效。
       this.summaryRevision = null;
       clearInterval(this.scanTimer);
@@ -783,7 +790,7 @@ export class Monitor extends EventEmitter {
     this.taskWorker = null;
     await this.settingsStore.flush().catch((error) => console.error('退出前保存偏好失败：', error.message));
     await this.saveCache().catch(() => {});
-    for (const p of this.pending.values()) p.reject(new Error('应用正在退出'));
+    for (const p of this.pending.values()) p.reject(new Error(t('dashboard.the-app-is-closing')));
     this.pending.clear();
     if (this.worker) {
       let deadline;

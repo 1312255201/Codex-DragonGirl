@@ -10,10 +10,13 @@ import { fileDigest } from '../src/core/file-digest.js';
 
 // 发布包只收录运行模块、内置角色、原声和出处。README 海报与开发验收文件留在仓库。
 const runtimeFolders = [
+  ['locales', /^[A-Za-z0-9-]+\.json$/],
   ['src', /\.(?:js|cjs|html|css)$/],
   ['assets/characters', /\.(?:png|webp)$/],
 ];
 const audioFiles = [...AUDIO_FILES.map((file) => file.localFile), 'original-audio-sources.json'];
+// 中英文说明一同打包，离线也能通过页首链接切换。
+const readmeFiles = ['README.md', 'README_EN.md'];
 
 // 各平台使用同一种发布清单，摘要和大小从同一次流式读取获得。
 export async function releaseFileInfo(file) {
@@ -93,8 +96,8 @@ async function releaseFiles(root, nativeExtension) {
 }
 
 // 保留离线说明和音效出处链接，移除只用于仓库首页的海报引用。
-async function releaseReadme(root) {
-  const text = await fs.readFile(path.join(root, 'README.md'), 'utf8');
+async function releaseReadme(root, name) {
+  const text = await fs.readFile(path.join(root, name), 'utf8');
   return text.replace(/^!\[[^\r\n]*\]\(assets\/readme\/[^)\r\n]+\)\r?\n/m, '');
 }
 
@@ -109,7 +112,8 @@ export async function copyReleasePayload(root, application, nativeExtension = ''
   }
   const { scripts, devDependencies, ...metadata } = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   await fs.writeFile(path.join(application, 'package.json'), JSON.stringify(metadata, null, 2));
-  await fs.writeFile(path.join(application, 'README.md'), await releaseReadme(root));
+  for (const name of readmeFiles)
+    await fs.writeFile(path.join(application, name), await releaseReadme(root, name));
 }
 
 // 核对实际应用目录中的所有文件、源码内容和发布信息，旧产物不能通过验收。
@@ -118,7 +122,7 @@ export async function verifyReleasePayload(root, application, version, nativeExt
   if ((await fs.readdir(path.dirname(application))).includes('default_app.asar'))
     throw new Error('发行包仍包含 Electron 的示例应用');
   const files = await releaseFiles(root, nativeExtension);
-  const expected = new Set([...files, 'package.json', 'README.md']);
+  const expected = new Set([...files, 'package.json', ...readmeFiles]);
   const actual = new Set(await listFiles(application, ''));
   const missing = [...expected].filter((file) => !actual.has(file));
   const extra = [...actual].filter((file) => !expected.has(file));
@@ -130,8 +134,9 @@ export async function verifyReleasePayload(root, application, version, nativeExt
     ]);
     if (!source.equals(packaged)) throw new Error(`安装包文件内容过期：${file}`);
   }
-  if (await fs.readFile(path.join(application, 'README.md'), 'utf8') !== await releaseReadme(root))
-    throw new Error('安装包 README 过期');
+  for (const name of readmeFiles)
+    if (await fs.readFile(path.join(application, name), 'utf8') !== await releaseReadme(root, name))
+      throw new Error('安装包说明已过期：' + name);
   const metadata = JSON.parse(await fs.readFile(path.join(application, 'package.json'), 'utf8'));
   if (metadata.version !== version || metadata.author !== 'Hey、小怪兽' || metadata.scripts || metadata.devDependencies)
     throw new Error('安装包版本、作者或运行时配置不符');

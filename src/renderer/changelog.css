@@ -1,0 +1,234 @@
+.changelog-actions button {
+  color: #664d94;
+  background: #fbf9ff;
+  border-color: #e2d9f2;
+  transition: none;
+}
+.changelog-actions button:hover {
+  background: #f0eaf9;
+  border-color: #cec0e5;
+}
+.release-timeline {
+  --release-rail: 113px;
+  --release-node-center: 33px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.release-entry {
+  display: grid;
+  grid-template-columns: var(--release-rail) minmax(0, 1fr);
+  position: relative;
+  gap: 26px;
+  padding-bottom: 20px;
+}
+.release-entry::before {
+  position: absolute;
+  z-index: 0;
+  content: '';
+  inset: 0 auto -1px calc(var(--release-rail) - 1px);
+  width: 2px;
+  background: #cfbcdf;
+  pointer-events: none;
+}
+.release-entry:first-child::before {
+  top: var(--release-node-center);
+}
+.release-entry:last-child::before {
+  bottom: calc(100% - var(--release-node-center));
+}
+.release-date {
+  text-align: right;
+  padding: 25px 18px 0 0;
+  color: #6f647c;
+  font-size: .88rem;
+  line-height: 1.45;
+}
+.release-date strong {
+  color: #4c405b;
+  display: block;
+  font-weight: 650;
+  font-size: 1rem;
+}
+.release-date small {
+  color: #786f84;
+  font-size: .84rem;
+}
+.release-node {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--release-node-center) - 6px);
+  left: calc(var(--release-rail) - 6px);
+  width: 12px;
+  height: 12px;
+  border: 1px solid #937cbb;
+  border-radius: 2px 7px 2px 7px;
+  transform: rotate(45deg);
+  background: #f7f1ff;
+}
+.release-current .release-node {
+  background: #9171c2;
+  box-shadow:
+    0 0 0 3px #a786d233,
+    0 0 9px 3px #ab82e65c;
+}
+.release-card {
+  border: 1px solid #e5e0eb;
+  border-radius: 16px;
+  padding: 21px 25px 19px;
+  position: relative;
+  background: #fff;
+  min-width: 0;
+  overflow: hidden;
+}
+.release-current .release-card {
+  padding-block: 24px;
+  background: linear-gradient(116deg, #fff 11%, #f9f4ff 66%, #efe4fb);
+  border-color: #ded0f0;
+  box-shadow: 0 9px 26px #7652a510;
+  min-height: 182px;
+}
+.release-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  margin: 0 0 8px;
+}
+.release-version {
+  color: #6d518f;
+  font-size: .87rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.release-status {
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: #5e4486;
+  background: #eaddf8;
+  font-size: .78rem;
+  line-height: 1.5;
+}
+.release-card h2 {
+  margin: 0;
+  color: #322741;
+  font-size: 1.27rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.release-current h2 {
+  font-size: 1.45rem;
+}
+.release-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.release-current .release-copy {
+  max-width: calc(100% - clamp(128px, 24%, 205px));
+}
+.release-notes {
+  color: #575164;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin-top: 9px;
+}
+.release-notes ul {
+  padding-inline-start: 1.22em;
+}
+.release-notes :is(h4, p, ul) {
+  margin: 6px 0;
+}
+.release-notes li + li {
+  margin-top: 3px;
+}
+.release-notes li::marker {
+  color: #8d72b3;
+}
+.release-link {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 12px;
+  inset-inline-end: 14px;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 9px;
+  color: #7c659f;
+  background: transparent;
+  transition: none;
+}
+.release-link svg {
+  width: 17px;
+  height: 17px;
+  flex-basis: 17px;
+}
+.release-link:is(:hover, :focus-visible) {
+  border-color: #e8dff4;
+  color: #614485;
+  background: #f6f0fc;
+}
+.release-art {
+  width: clamp(168px, 29%, 237px);
+  height: 100%;
+  position: absolute;
+  bottom: 0;
+  right: -3px;
+  pointer-events: none;
+}
+.release-art::after {
+  content: '✦';
+  position: absolute;
+  font-size: 25px;
+  top: 16%;
+  right: 12%;
+  color: #a181bf;
+}
+.release-art img {
+  width: 100%;
+  height: 108%;
+  object-fit: contain;
+  object-position: center bottom;
+  position: absolute;
+  bottom: -12%;
+  right: 4%;
+  filter: drop-shadow(0 8px 13px #9867b12b);
+}
+@media (max-width: 975px) {
+  .release-timeline {
+    --release-rail: 82px;
+  }
+  .release-entry {
+    gap: 18px;
+  }
+  .release-card {
+    padding-inline: 19px;
+  }
+  .release-art {
+    right: -14px;
+  }
+}
+@media (max-width: 735px) {
+  .release-timeline {
+    --release-rail: 13px;
+  }
+  .release-entry {
+    padding-top: 20px;
+  }
+  .release-date {
+    position: absolute;
+    top: 0;
+    left: 31px;
+    padding: 0;
+    text-align: left;
+  }
+  .release-date strong {
+    display: inline;
+    margin-inline-end: 4px;
+  }
+  .release-card {
+    grid-column: 2;
+  }
+}

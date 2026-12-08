@@ -1,3 +1,6 @@
+import { t } from '../shared/i18n.js';
+import { applyLanguage } from '../core/locales.js';
+import { ReleaseHistory } from '../core/release-history.js';
 import { app, protocol, net, dialog, shell } from 'electron';
 import path from 'node:path';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -57,13 +60,13 @@ async function startLinuxWatcher() {
 // 安装器输入来自校验通过的本地缓存，渲染窗口只能请求执行已准备好的更新。
 async function openUpdateFile(file, format) {
   if (format === 'setup') {
-    if (process.platform !== 'win32' || !app.isPackaged) throw new Error('请在 Windows 发行版中安装更新。');
+    if (process.platform !== 'win32' || !app.isPackaged) throw new Error(t('main.install-this-update-from-the-windows-release'));
     installerOnQuit = file;
     setImmediate(() => app.quit());
     return;
   }
   const error = await shell.openPath(file);
-  if (error) throw new Error('无法打开下载文件：' + error);
+  if (error) throw new Error(t('main.couldn-t-open-the-downloaded-file') + error);
 }
 
 if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) {
@@ -102,7 +105,7 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
         if (installerOnQuit) {
           try { await launchWindowsUpdate(installerOnQuit); }
           catch (error) {
-            dialog.showErrorBox('更新未能启动', '将重新打开当前版本。\n' + error.message);
+            dialog.showErrorBox(t('main.couldn-t-start-the-update'), t('main.the-current-version-will-reopen') + error.message);
             app.relaunch();
           }
         }
@@ -143,6 +146,7 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
         );
         const types = {
           '.html': 'text/html; charset=utf-8',
+          '.json': 'application/json; charset=utf-8',
           '.js': 'text/javascript; charset=utf-8',
           '.css': 'text/css; charset=utf-8',
           '.png': 'image/png',
@@ -156,6 +160,7 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
       });
       app.dock?.hide();
       const initialSettings = await new SettingsStore(app.getPath('userData')).load();
+      applyLanguage(initialSettings.locale);
       startup = new StartupController({ app, root: ROOT, directory: app.getPath('userData'), testMode });
       if (!(await startup.start(initialSettings))) {
         startup.hostExit = true;
@@ -178,7 +183,7 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
         const updates = new AppUpdates({ current: app.getVersion(), directory: path.join(app.getPath('userData'), 'updates'),
           installed: process.platform === 'win32' && existsSync(path.join(path.dirname(process.execPath), 'Uninstall DragonGirl.exe')),
           fetch: fetchUpdateResource, markDownload: markUpdateDownload, openFile: openUpdateFile, openPage: (url) => shell.openExternal(url) });
-        dashboard = new Dashboard(monitor, companion, startup, updates);
+        dashboard = new Dashboard(monitor, companion, startup, updates, new ReleaseHistory(testMode ? null : fetchUpdateResource));
         // 隔离桌面测试自行注入发布数据，正常启动及长期运行自动检测新版本。
         if (!testMode) updates.start();
         globalThis.__dragonGirlApp = { monitor, dashboard, companion, startup };
@@ -201,7 +206,7 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
       console.error(error);
       // 应用启动器负责显示握手错误；命令行直接启动时保留 Electron 原生错误框。
       const reported = await reportLaunch('error', error.message);
-      if (!reported && startupReason(process.argv) === 'manual') dialog.showErrorBox('龙娘暂时没能启动', error.message);
+      if (!reported && startupReason(process.argv) === 'manual') dialog.showErrorBox(t('main.dragongirl-couldn-t-start'), error.message);
       app.quit();
     });
 }

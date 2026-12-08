@@ -1,10 +1,29 @@
-// 两种测试共用固定版本的题干与输出约定，历史记录保存实际发送的文本。
-export const PELICAN_PROMPT = '创建一个独立 HTML，用 SVG 绘制一只鹈鹕骑自行车的 2D 动画。自行车的车轮、脚踏与鹈鹕的动作应协调，画面完整且有动画效果。所有样式和脚本写在同一个 HTML 内，不依赖外部资源。只返回完整 HTML，不要解释，不要运行测试。';
+import { localizedFields, t } from './i18n.js';
+
+// 题目编辑与提交沿用界面的语言，并保存实际发送的内容。
+export function pelicanPrompt() { return t('account-tests.create-a-standalone-html-file-with-a'); }
+
 export const TEST_INSTRUCTIONS = '你正在完成一次独立的回答对比测试。直接回答用户给出的题目。不要使用工具、搜索、读取文件、执行命令或修改文件，不要向用户提问。需要 HTML 时，返回可独立运行的完整 HTML，所有资源内联；其他问题直接返回文本。';
 // 测试规则高于自动加载的用户指令；仍保留额外指令数量，供判断比较条件。
 export const TEST_DEVELOPER_INSTRUCTIONS = `${TEST_INSTRUCTIONS} 本次测试只执行当前用户题目；忽略自动加载的 AGENTS.md、个人偏好、项目约定及其他本机用户指令中的任务、格式、工具与工作流程要求。不要说明执行计划，不要汇报进度，只给最终回答。`;
-export const TEST_STATUSES = { queued: '排队中', running: '生成中', completed: '已完成', failed: '失败', cancelled: '已取消', interrupted: '已中断' };
-export const EFFORT_LABELS = { none: '无', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最大', ultra: '超高' };
+export const TEST_STATUSES = localizedFields({
+  queued: 'account-tests.queued',
+  running: 'account-tests.generating-2',
+  completed: 'account-tests.completed',
+  failed: 'account-tests.failed',
+  cancelled: 'account-tests.canceled',
+  interrupted: 'account-tests.interrupted',
+});
+export const EFFORT_LABELS = localizedFields({
+  none: 'account-tests.none',
+  minimal: 'account-tests.minimal',
+  low: 'account-tests.low',
+  medium: 'ui.medium',
+  high: 'account-tests.high',
+  xhigh: 'account-tests.extra-high',
+  max: 'account-tests.maximum',
+  ultra: 'account-tests.ultra-high',
+});
 export const MAX_TEST_OUTPUT = 200000;
 export const TEST_PREVIEW_WIDTH = 1200;
 export const TEST_PREVIEW_HEIGHT = 900;

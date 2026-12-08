@@ -1,3 +1,6 @@
+import { applyLanguage, languageFor, languageOptions } from '../core/locales.js';
+import { releaseUrl } from '../shared/releases.js';
+import { locale, t } from '../shared/i18n.js';
 import { verifyAudioLibrary, downloadAudioLibrary } from '../core/audio-library-store.js';
 import { BrowserWindow, ipcMain, dialog, app, Notification, nativeImage, screen, powerMonitor, shell } from 'electron';
 import { importAudioClip, listAudioClips, renameAudioClip, resolveClipFolder } from '../core/custom-audio-store.js';
@@ -8,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../core/settings.js';
 import { LINUX_APP_ICON } from '../core/platform.js';
-import { completionBubble, planLabel, instanceLabel, quotaAvailableWindows, quotaDisplayWindows } from '../shared/presentation.js';
+import { completionBubble, planLabel, instanceLabel, quotaAvailableWindows, quotaDisplayWindows, windowLabel } from '../shared/presentation.js';
 import { Companion, companionAppearance } from './companion.js';
 import { followWindowFrame, followProcess } from '../shared/follow-window.js';
 import { clamp } from '../shared/geometry.js';
@@ -22,7 +25,7 @@ import { findMaroOutfit } from '../shared/maro-outfits.js';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DASHBOARD_URL = 'dragon://app/src/renderer/dashboard.html';
 // 用量气泡沿用自己的紧凑数字精度，同一进程中的多个角色共用格式器。
-const bubbleTokens = new Intl.NumberFormat('zh-CN', { notation: 'compact' });
+let bubbleTokenLocale, bubbleTokens;
 
 // 文件写完当前块后才向界面要下一块，提前关闭端口会触发导入回滚。
 async function* audioChunks(port, signal) {
@@ -35,7 +38,7 @@ async function* audioChunks(port, signal) {
       yield message.data;
       port.postMessage('next');
     }
-    throw new Error('音效传输已中断。');
+    throw new Error(t('dashboard.sound-transfer-interrupted'));
   } finally {
     await messages.return();
   }
@@ -52,11 +55,12 @@ function codexWindowFrame(codexProcess) {
 // 总览窗口统一管理 N 个采集源，桌宠窗口只负责各自展示和交互。
 export class Dashboard {
   // 绑定主角色、采集器和经过来源校验的界面命令。
-  constructor(monitor, primary, startup = null, updates = null) {
+  constructor(monitor, primary, startup = null, updates = null, releaseHistory = null) {
     this.monitor = monitor;
     this.primary = primary;
     this.startup = startup;
     this.updates = updates;
+    this.releaseHistory = releaseHistory;
     // 独立推送更新进度，关闭面板时由主进程继续管理下载。
     updates?.on('change', (state) => this.sendUpdateState(state));
     this.pets = new Map();
@@ -93,7 +97,7 @@ export class Dashboard {
       && event.sender === this.window.webContents && event.senderFrame === event.sender.mainFrame
       && event.senderFrame.url === DASHBOARD_URL;
     ipcMain.handle('dg:command', (event, command, value) => {
-      if (!fromDashboard(event)) throw new Error('无效的界面来源');
+      if (!fromDashboard(event)) throw new Error(t('dashboard.invalid-interface-source'));
       return this.command(command, value);
     });
     this.imports = new Set();
@@ -102,7 +106,7 @@ export class Dashboard {
       const [port] = event.ports;
       if (!port) return;
       if (this.stopping || !fromDashboard(event)) {
-        port.postMessage({ error: '无效的界面来源' });
+        port.postMessage({ error: t('dashboard.invalid-interface-source') });
         port.close();
         return;
       }
@@ -112,6 +116,13 @@ export class Dashboard {
       this.imports.add(job);
     };
     ipcMain.on('dg:import-audio', this.onImportAudio);
+    // 设置保存成功时同步主进程语言，再通知管理窗口和所有桌宠。
+    monitor.on('locale', (value) => {
+      if (value === locale) return;
+      const language = applyLanguage(value);
+      if (this.window && !this.window.isDestroyed()) this.window.webContents.send('dg:locale', language);
+      for (const pet of [this.primary, ...this.pets.values()]) pet.updateLanguage(language);
+    });
     monitor.on('update', (snapshot) => {
       this.latest = snapshot;
       if (this.window && !this.window.isDestroyed())
@@ -134,7 +145,7 @@ export class Dashboard {
       pet.notify(notice.event, completion ?? text, { focusOnClick: notice.dialogueKind === 'complete' && pet.instanceId === notice.home });
       if (notice.expression) pet.showExpression(notice.expression);
       if (notice.system && Notification.isSupported()) {
-        const n = new Notification({ title: `GPT龙娘 · ${notice.name}`, body: text, silent: true });
+        const n = new Notification({ title: t('dashboard.gpt-dragongirl', { 0: notice.name }), body: text, silent: true });
         n.on('click', () => {
           monitor.focus(notice.home, pet.followPID);
           this.open();
@@ -181,7 +192,7 @@ export class Dashboard {
     const window = this.window = new BrowserWindow({
       x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2),
       width, height, minWidth: Math.min(880, area.width), minHeight: Math.min(660, area.height),
-      title: 'GPT龙娘 · 用量管理',
+      title: t('ui.gpt-dragongirl-usage-manager'),
       // X11 任务栏即使未找到启动器，也能从实际窗口取得龙娘图标。
       ...(process.platform === 'linux' ? { icon: path.join(ROOT, LINUX_APP_ICON) } : {}),
       backgroundColor: '#f5f4fa',
@@ -194,6 +205,12 @@ export class Dashboard {
       },
     });
     window.setMenuBarVisibility(false);
+    // 原生隐藏和最小化时立即通知页面，页面可见性可能因系统或调试焦点而延迟变化。
+    const publishVisibility = () => {
+      if (!window.webContents.isDestroyed())
+        window.webContents.send('dg:dashboard-visibility', window.isVisible() && !window.isMinimized());
+    };
+    for (const event of ['show', 'hide', 'minimize', 'restore']) window.on(event, publishVisibility);
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     // 生成页面只能在受限预览协议内导航，脚本和链接不能跳到网络或本地文件。
@@ -243,20 +260,24 @@ export class Dashboard {
   // 气泡模板只有固定占位符，用户输入不会被当作 HTML 或脚本执行。
   bubbleFor(companion) {
     const i = this.latest?.instances.find((i) => i.id === companion.instanceId) || this.selected();
-    if (!i) return '还没有发现应用实例\n右键打开设置，添加数据目录';
+    if (!i) return t('dashboard.no-app-instances-found-right-click-to');
     const planType = i.account?.type === 'apiKey'
       ? 'apiKey' : i.account?.planType || i.quota?.buckets[0]?.plan;
     // 先在各额度桶内计算可用量，再汇总展示，避免一个桶的周限制误伤其他桶。
     const quotas = i.stale ? [] : (i.quota?.buckets || []).flatMap((bucket) =>
       quotaAvailableWindows(bucket.windows).map((window) => ({
         ...window,
-        label: i.quota.buckets.length > 1 ? `${bucket.name} · ${window.label}` : window.label,
+        label: i.quota.buckets.length > 1 ? `${bucket.name} · ${windowLabel(window.minutes)}` : windowLabel(window.minutes),
         low: window.remaining <= this.monitor.settings.lowQuota,
       })),
     );
-    const quota = i.stale ? '额度待刷新' : quotas.map((window) =>
+    const quota = i.stale ? t('dashboard.quota-refresh-pending') : quotas.map((window) =>
       `${window.label} ${window.remaining > 0 && window.remaining < 1 ? '<1' : Math.round(window.remaining)}%`,
-    ).join(' · ') || '暂无额度数据';
+    ).join(' · ') || t('dashboard.no-quota-data');
+    if (bubbleTokenLocale !== locale) {
+      bubbleTokenLocale = locale;
+      bubbleTokens = new Intl.NumberFormat(locale, { notation: 'compact' });
+    }
     const vars = {
       name: instanceLabel(i, this.monitor.settings),
       plan: planLabel(planType),
@@ -264,12 +285,12 @@ export class Dashboard {
       tokens: bubbleTokens.format(this.latest?.today?.homes[i.id] || 0),
       status:
         i.taskState === 'working'
-          ? '工作中'
+          ? t('dashboard.working-2')
           : i.taskState === 'complete'
-            ? '任务完成'
+            ? t('dashboard.task-completed')
             : i.taskState === 'error'
-              ? '任务异常'
-              : '状态待更新',
+              ? t('dashboard.task-failed')
+              : t('dashboard.waiting-for-an-update'),
     };
     Object.assign(vars, {
       实例: vars.name,
@@ -278,13 +299,15 @@ export class Dashboard {
       今日用量: vars.tokens,
       任务状态: vars.status,
     });
-    const text = this.monitor.settings.bubbleTemplate
+    const isDefault = this.monitor.settings.bubbleTemplate === DEFAULT_SETTINGS.bubbleTemplate;
+    const template = isDefault ? t('bubble.default-template') : this.monitor.settings.bubbleTemplate;
+    const text = template
       .replace(/\{([^{}\s]+)\}/g, (text, key) => vars[key] ?? text)
       .slice(0, 220);
     // 仅默认模板展示结构化用量，自定义模板始终保留用户自己的纯文本排版。
     return {
       text,
-      usage: this.monitor.settings.bubbleTemplate === DEFAULT_SETTINGS.bubbleTemplate
+      usage: isDefault
         ? {
             plan: vars.plan,
             quotas: quotaDisplayWindows(quotas, planType, this.monitor.settings.showProFiveHourQuota),
@@ -378,11 +401,11 @@ export class Dashboard {
   async selectDragonGear({ slotId, itemId, color } = {}) {
     const slot = DRAGON_GEAR.find(({ id }) => id === slotId);
     const item = slot?.choices.find(({ id }) => id === itemId);
-    if (!slot?.setting || !item) throw new Error('找不到可切换的龙娘装备');
+    if (!slot?.setting || !item) throw new Error(t('dashboard.dragongirl-accessory-not-found'));
     const change = { [slot.setting]: item.id };
     if (slotId === 'eyes' && itemId === 'custom') {
       const picked = parseDragonEyeColor(color);
-      if (!picked) throw new Error('请输入六位十六进制瞳色');
+      if (!picked) throw new Error(t('dashboard.enter-a-six-digit-hexadecimal-eye-color'));
       change.dragonEyeColor = picked;
     }
     const settings = await this.monitor.saveSettings((current) => ({ ...current, ...change }), { refreshUsage: false });
@@ -393,7 +416,7 @@ export class Dashboard {
   // 康娜的服饰单独保存，通过现有外观通道同步主桌宠和其他实例。
   async selectKannaOutfit(id) {
     const outfit = kannaOutfit(id);
-    if (outfit.id !== id) throw new Error('找不到可切换的康娜服饰');
+    if (outfit.id !== id) throw new Error(t('dashboard.kanna-outfit-not-found'));
     const settings = await this.monitor.saveSettings((current) => ({ ...current, kannaOutfitId: outfit.id }),
       { refreshUsage: false });
     await this.updatePets();
@@ -403,7 +426,7 @@ export class Dashboard {
   // 接受旧款编号并保存对应的重绘款，通过现有外观通道同步所有窗口。
   async selectMaroOutfit(id) {
     const outfit = findMaroOutfit(id);
-    if (!outfit) throw new Error('找不到可切换的麻吕服饰');
+    if (!outfit) throw new Error(t('dashboard.maro-outfit-not-found'));
     const settings = await this.monitor.saveSettings((current) => ({ ...current, maroOutfitId: outfit.id }),
       { refreshUsage: false });
     await this.updatePets();
@@ -459,7 +482,7 @@ export class Dashboard {
         if (this.pendingFollowOffsets.get(home) === offset) this.pendingFollowOffsets.delete(home);
       })
       .catch(() => {
-        this.monitor.nativeError = '跟随位置暂未保存，请检查应用数据目录';
+        this.monitor.nativeError = t('dashboard.unable-to-save-the-follow-position-check');
         this.monitor.publish();
       });
   }
@@ -469,7 +492,7 @@ export class Dashboard {
       properties: ['openFile'],
       filters: [
         {
-          name: '透明角色',
+          name: t('dashboard.transparent-companion-image'),
           extensions: ['png', 'webp'],
         },
       ],
@@ -477,12 +500,12 @@ export class Dashboard {
     if (result.canceled) return null;
     const source = result.filePaths[0],
       stat = await fs.stat(source);
-    if (stat.size > 15 * 1024 * 1024) throw new Error('素材不能超过 15 MiB');
+    if (stat.size > 15 * 1024 * 1024) throw new Error(t('dashboard.the-image-must-be-15-mib-or'));
     {
       const image = nativeImage.createFromPath(source);
-      if (image.isEmpty()) throw new Error('无法读取图片');
+      if (image.isEmpty()) throw new Error(t('dashboard.couldn-t-read-the-image'));
       const size = image.getSize();
-      if (size.width > 4096 || size.height > 4096) throw new Error('角色图片最长边不能超过 4096 像素');
+      if (size.width > 4096 || size.height > 4096) throw new Error(t('dashboard.the-image-s-longest-edge-must-be'));
       const pixels = image.toBitmap();
       let clear = false,
         opaque = false;
@@ -490,7 +513,7 @@ export class Dashboard {
         clear ||= pixels[i] === 0;
         opaque ||= pixels[i] > 24;
       }
-      if (!clear || !opaque) throw new Error('请选择同时包含透明背景和可见角色的图片');
+      if (!clear || !opaque) throw new Error(t('dashboard.choose-a-visible-character-on-a-transparent'));
     }
     await fs.mkdir(this.assetDirectory, { recursive: true });
     const name = randomBytes(16).toString('hex') + path.extname(source).toLowerCase();
@@ -500,14 +523,14 @@ export class Dashboard {
   // 导出通过系统保存框选择目标，CSV 对电子表格公式前缀做转义。
   async exportData(type, filter) {
     const result = await dialog.showSaveDialog(this.window, {
-      defaultPath: `龙娘用量-${new Date().toISOString().slice(0, 10)}.${type}`,
-      filters: [{ name: type === 'csv' ? '表格文件' : '数据文件', extensions: [type] }],
+      defaultPath: t('dashboard.dragongirl-usage', { 0: new Date().toISOString().slice(0, 10), 1: type }),
+      filters: [{ name: type === 'csv' ? t('dashboard.spreadsheet') : t('dashboard.data-file'), extensions: [type] }],
     });
     if (result.canceled) return false;
     const rows = await this.monitor.request('rows', { filter });
     let body = JSON.stringify(
       {
-        scope: '本机用量',
+        scope: t('dashboard.local-usage'),
         timezone: this.monitor.settings.timezone,
         exportedAt: new Date().toISOString(),
         rows,
@@ -556,7 +579,10 @@ export class Dashboard {
 
   // 固定命令表只暴露统计和本应用设置，禁止渲染层调用任意命令或修改 Codex 资料。
   async command(command, value) {
-    if (this.stopping) throw new Error('应用正在退出');
+    if (this.stopping) throw new Error(t('dashboard.the-app-is-closing'));
+    // 只从固定项目读取历史，外部地址通过版本标签生成。
+    if (command === 'release-history') return (await this.releaseHistory?.read()) ?? [];
+    if (command === 'open-release-history') return shell.openExternal(releaseUrl(value));
     // 更新命令不接受界面指定的 URL、安装路径或命令行参数。
     if (command === 'update-status') return this.sendUpdateState(this.updates.state);
     if (command === 'update-check') return this.updates.check();
@@ -572,18 +598,26 @@ export class Dashboard {
     if (command === 'test-retry') return this.tests.retry(value || {});
     if (command === 'test-export') return this.exportTest(value || {});
     if (command === 'default-settings') return normalizeSettings(undefined, this.monitor.capabilities);
+    if (command === 'interface-language') return languageFor(this.monitor.settings.locale);
     if (command === 'startup-status') return this.startup?.snapshot() || { message: '' };
     if (command === 'normalize-settings') return normalizeSettings(value, this.monitor.capabilities);
     // 配置页与原生角色菜单共用切换入口，预览以实际保存的角色为准。
     if (command === 'select-character') {
-      if (!(await this.selectCharacter(value))) throw new Error('找不到要切换的内置角色');
+      if (!(await this.selectCharacter(value))) throw new Error(t('dashboard.built-in-companion-not-found'));
       return this.monitor.settings;
     }
     if (command === 'dragon-equipment') return this.selectDragonGear(value ?? undefined);
     if (command === 'kanna-outfit') return this.selectKannaOutfit(value);
     if (command === 'maro-outfit') return this.selectMaroOutfit(value);
     // 界面版本来自当前运行的应用元数据，发行升级后无需再手动修改页面文案。
-    if (command === 'snapshot') return { ...this.monitor.snapshot(), appearance: this.primary.state, appVersion: app.getVersion() };
+    if (command === 'snapshot') return {
+      ...this.monitor.snapshot(),
+      appearance: this.primary.state,
+      appVersion: app.getVersion(),
+      dashboardVisible: !!this.window?.isVisible() && !this.window.isMinimized(),
+      language: languageFor(this.monitor.settings.locale),
+      languages: languageOptions(),
+    };
     if (command === 'refresh') return this.monitor.refreshAll();
     if (command === 'report') return this.monitor.request('report', { filter: value || {} });
     if (command === 'focus') {
@@ -623,7 +657,7 @@ export class Dashboard {
     if (command === 'add-home') {
       const result = await dialog.showOpenDialog(this.window, {
         properties: ['openDirectory'],
-        message: '选择包含 sessions 或 config.toml 的 Codex 数据目录',
+        message: t('dashboard.select-a-codex-data-folder-containing-sessions'),
       });
       if (result.canceled) return false;
       await this.monitor.saveSettings({
@@ -659,7 +693,7 @@ export class Dashboard {
     if (command === 'export-json' || command === 'export-csv')
       return this.exportData(command.endsWith('csv') ? 'csv' : 'json', value || {});
     if (command === 'export-settings') {
-      const r = await dialog.showSaveDialog(this.window, { defaultPath: '龙娘设置.json' });
+      const r = await dialog.showSaveDialog(this.window, { defaultPath: t('dashboard.dragongirl-settings-json') });
       if (r.canceled) return false;
       await fs.writeFile(r.filePath, JSON.stringify(this.monitor.settings, null, 2));
       return true;
@@ -667,27 +701,27 @@ export class Dashboard {
     if (command === 'import-settings') {
       const r = await dialog.showOpenDialog(this.window, {
         properties: ['openFile'],
-        filters: [{ name: '设置', extensions: ['json'] }],
+        filters: [{ name: t('dashboard.settings'), extensions: ['json'] }],
       });
       if (r.canceled) return null;
       const stat = await fs.stat(r.filePaths[0]);
-      if (stat.size > 1024 * 1024) throw new Error('设置文件过大');
+      if (stat.size > 1024 * 1024) throw new Error(t('dashboard.settings-file-too-large'));
       return JSON.parse(await fs.readFile(r.filePaths[0], 'utf8'));
     }
     if (command === 'rebuild') {
       const answer = await dialog.showMessageBox(this.window, {
         type: 'question',
-        buttons: ['取消', '备份并重建'],
+        buttons: [t('ui.cancel'), t('ui.back-up-and-rebuild')],
         defaultId: 0,
         cancelId: 0,
-        message: '重建本地用量索引？',
-        detail: '先备份当前数据库，再从原始日志重建。Codex 日志不会被修改。',
+        message: t('dashboard.rebuild-the-local-usage-index'),
+        detail: t('dashboard.back-up-the-database-and-rebuild-it'),
       });
       if (answer.response !== 1) return false;
       return this.monitor.request('rebuild');
     }
     if (command === 'backup') {
-      const r = await dialog.showSaveDialog(this.window, { defaultPath: '龙娘用量备份.sqlite' });
+      const r = await dialog.showSaveDialog(this.window, { defaultPath: t('dashboard.dragongirl-usage-backup-sqlite') });
       if (r.canceled) return false;
       return this.monitor.request('backup', { path: r.filePath });
     }
@@ -710,24 +744,24 @@ export class Dashboard {
           error: i.error,
         })),
       };
-      const r = await dialog.showSaveDialog(this.window, { defaultPath: '龙娘诊断.json' });
+      const r = await dialog.showSaveDialog(this.window, { defaultPath: t('dashboard.dragongirl-diagnostics-json') });
       if (!r.canceled) await fs.writeFile(r.filePath, JSON.stringify(data, null, 2));
       return !r.canceled;
     }
-    throw new Error('不支持的操作');
+    throw new Error(t('dashboard.unsupported-operation'));
   }
   // 只把用户确认的闲置片段移入系统废纸篓，已分配的片段须先在事件表里换掉。
   async removeAudioClip(id) {
     const folder = await resolveClipFolder(this.soundDirectory, id);
-    if (!folder) throw new Error('找不到要移除的音效。');
+    if (!folder) throw new Error(t('dashboard.sound-clip-not-found'));
     const inUse = () => Object.values(this.monitor.settings.eventSounds).includes(id);
-    if (inUse()) throw new Error('此音效正在使用，请先更换对应事件的音效并保存。');
+    if (inUse()) throw new Error(t('dashboard.this-sound-is-in-use-change-the'));
     const result = await dialog.showMessageBox(this.window, {
-      type: 'question', buttons: ['取消', '移除音效'], defaultId: 0, cancelId: 0,
-      message: '将这个片段移到系统回收站？', detail: '原始音频文件会保留在原位置。',
+      type: 'question', buttons: [t('ui.cancel'), t('dashboard.remove-sound')], defaultId: 0, cancelId: 0,
+      message: t('dashboard.move-this-clip-to-the-system-trash'), detail: t('dashboard.the-original-audio-file-stays-where-it'),
     });
     if (result.response !== 1) return false;
-    if (inUse()) throw new Error('此音效已分配给事件，请先更换并保存。');
+    if (inUse()) throw new Error(t('dashboard.this-sound-has-been-assigned-to-an'));
     await shell.trashItem(folder);
     return true;
   }
@@ -735,6 +769,7 @@ export class Dashboard {
   // 退出前关闭所有附属角色，取消后台窗口资源。
   async stop() {
     this.stopping = true;
+    await this.releaseHistory?.stop();
     ipcMain.removeListener('dg:import-audio', this.onImportAudio);
     this.abortImports.abort();
     await Promise.allSettled(this.imports);
@@ -753,18 +788,18 @@ export class Dashboard {
   async exportTest({ id, instanceId, format = 'json' }) {
     const run = await this.tests.read(id);
     const result = run.results.find((item) => item.instanceId === instanceId);
-    if (!['json', 'html', 'text'].includes(format)) throw new Error('不支持的导出格式');
+    if (!['json', 'html', 'text'].includes(format)) throw new Error(t('dashboard.unsupported-export-format'));
     let body;
     if (format === 'json') body = JSON.stringify(run, null, 2);
     else {
-      if (!result) throw new Error('未找到该账号的测试结果');
+      if (!result) throw new Error(t('dashboard.no-result-found-for-this-account'));
       body = format === 'html' && result.status === 'completed' ? extractTestHtml(result.text) : result.text;
-      if (!body || (format === 'html' && result.status !== 'completed')) throw new Error('没有可导出的完整结果');
+      if (!body || (format === 'html' && result.status !== 'completed')) throw new Error(t('dashboard.no-complete-result-to-export'));
     }
     const extension = format === 'text' ? 'txt' : format;
     const choice = await dialog.showSaveDialog(this.window, {
-      defaultPath: `账号测智-${id.slice(0, 8)}.${extension}`,
-      filters: [{ name: format === 'html' ? 'HTML 页面' : format === 'text' ? '文本' : '测试数据', extensions: [extension] }],
+      defaultPath: t('dashboard.dragongirl-account-test', { 0: id.slice(0, 8), 1: extension }),
+      filters: [{ name: format === 'html' ? t('dashboard.html-page') : format === 'text' ? t('dashboard.text') : t('dashboard.test-data'), extensions: [extension] }],
     });
     if (choice.canceled) return false;
     await fs.writeFile(choice.filePath, body, { mode: 0o600 });

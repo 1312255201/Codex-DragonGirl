@@ -1,17 +1,8 @@
-// 动态标注服务端窗口，字段缺失不推测为零或无限制。
-export function windowLabel(minutes) {
-  return minutes === 10080
-    ? '周额度'
-    : minutes === 300
-      ? '5 小时'
-      : !minutes
-        ? '额度窗口'
-        : minutes % 1440 === 0
-          ? `${minutes / 1440} 天`
-          : minutes % 60 === 0
-            ? `${minutes / 60} 小时`
-            : `${minutes} 分钟`;
-}
+import { windowLabel } from '../shared/presentation.js';
+import { t } from '../shared/i18n.js';
+
+export { windowLabel };
+
 // 同时兼容当前 RPC 与日志快照，保留所有计量桶和原始百分比。
 export function normalizeQuota(result, source = '实时账户', capturedAt = Date.now()) {
   if (!result || typeof result !== 'object') return null;
@@ -96,7 +87,9 @@ export class AlertTracker {
         if (w.remaining > threshold + 3) this.seen.delete(key);
         else if (w.remaining <= threshold && !this.seen.has(key)) {
           this.seen.add(key);
-          alerts.push({ key, text: `${w.label}剩余 ${Math.round(w.remaining)}%` });
+          alerts.push({ key, text: t('quota.remaining-alert', {
+            window: windowLabel(w.minutes), percent: Math.round(w.remaining),
+          }) });
         }
       }
     return alerts;

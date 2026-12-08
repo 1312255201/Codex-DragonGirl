@@ -1,0 +1,167 @@
+// 三档速度共用同一批雪花，只改变动画时间的推进倍率。
+const speedRates = { slow: 0.5, normal: 1, fast: 2 };
+
+// 六条带侧枝的晶臂只构建一次，所有雪花、所有帧共用同一条矢量路径。
+function makeCrystal() {
+  const arm = new Path2D();
+  arm.moveTo(0, 0);
+  arm.lineTo(0, -1);
+  arm.moveTo(-0.24, -0.72);
+  arm.lineTo(0, -0.49);
+  arm.lineTo(0.24, -0.72);
+  const crystal = new Path2D();
+  for (let angle = 0; angle < 360; angle += 60) crystal.addPath(arm, new DOMMatrix().rotate(angle));
+  return crystal;
+}
+const crystal = makeCrystal();
+
+// 用侧栏共用的画布保存积雪轮廓，切换页面时落雪自然延续。
+export function bindSidebarSnow(canvas) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const flakes = [];
+  // 三个阶段共用一片雪面，停留越久，后续落雪能堆得越厚。
+  const stages = [
+    { start: 0, fraction: 0.27 },
+    { start: 90, fraction: 0.60 },
+    { start: 240, fraction: 1 },
+  ];
+  // 按等距位置记录厚雪的高度（像素）。两处宽坡之间只下沉几像素，坡顶留出圆缓的过渡。
+  const ridgeHeights = [
+    7, 8, 9.5, 10.8, 11.5, 11.5, 10.9, 9.8, 8.7, 8, 7.8,
+    8.2, 9, 10.2, 11.5, 12.5, 13, 13, 12.4, 11.2, 10,
+  ];
+  let buildup = 0.06;
+  let elapsed = 0;
+  let width, height, timer, lastFrame, rate, style, windowVisible;
+  let disposed = false;
+
+  // 用相邻采样点间的平滑曲线勾出雪面，只填充一次，整片积雪颜色一致。
+  function drawBank() {
+    const spacing = width / (ridgeHeights.length - 1);
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    ctx.lineTo(0, height - ridgeHeights[0] * buildup);
+    for (let i = 0; i < ridgeHeights.length - 1; i++) {
+      const middle = (ridgeHeights[i] + ridgeHeights[i + 1]) / 2;
+      ctx.quadraticCurveTo(i * spacing, height - ridgeHeights[i] * buildup, (i + 0.5) * spacing, height - middle * buildup);
+    }
+    ctx.lineTo(width, height - ridgeHeights.at(-1) * buildup);
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 按时间推进缓慢的侧向漂移和下落，触及雪面时再从顶部补入一片。
+  function paint(seconds) {
+    elapsed += seconds;
+    const stage = stages.findLast(({ start }) => elapsed >= start);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#bba6d6';
+    ctx.strokeStyle = ctx.fillStyle;
+    if (!reducedMotion.matches) {
+      ctx.beginPath();
+      for (const flake of flakes) {
+        flake.phase += 0.6 * seconds;
+        flake.x = (1 + flake.x + Math.sin(flake.phase) * 5 * seconds / width) % 1;
+        flake.y += flake.speed * seconds;
+        const index = Math.round(flake.x * (ridgeHeights.length - 1));
+        const radius = flake.radius;
+        const visibleRadius = style === 'crystals' ? radius * 3 : radius;
+        if (seconds > 0 && flake.y + visibleRadius >= height - ridgeHeights[index] * buildup) {
+          // 每次触地都给整片雪面添一点厚度，三个阶段始终保持这两处缓坡。
+          buildup = Math.min(stage.fraction, buildup + radius * 0.0027);
+          flake.x = Math.random();
+          flake.y = -visibleRadius;
+        }
+        const x = flake.x * width;
+        if (style === 'crystals') {
+          ctx.save();
+          ctx.translate(x, flake.y);
+          ctx.rotate(flake.phase * 0.15);
+          ctx.scale(visibleRadius, visibleRadius);
+          ctx.lineWidth = Math.max(0.18, 0.7 / visibleRadius);
+          ctx.stroke(crystal);
+          ctx.restore();
+        } else {
+          ctx.moveTo(x + radius, flake.y);
+          ctx.arc(x, flake.y, radius, 0, 2 * Math.PI);
+        }
+      }
+      if (style === 'dots') ctx.fill();
+    }
+    drawBank();
+  }
+
+  // 每秒绘制二十次即可表现细雪，避免在高刷新率屏幕上增加无效绘制。
+  function tick() {
+    const now = performance.now();
+    paint(Math.min((now - lastFrame) / 1000, 0.15) * rate);
+    lastFrame = now;
+  }
+
+  // 隐藏窗口时停止计时，减少动态效果时保留静态积雪。
+  function sync() {
+    if (disposed || !rate) return;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    const visible = windowVisible && !document.hidden && width > 0 && height > 0;
+    if (!visible || reducedMotion.matches) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (!visible) return;
+    const scale = window.devicePixelRatio;
+    const pixelWidth = Math.round(width * scale), pixelHeight = Math.round(height * scale);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    // 按整个标题区的面积分配雪花，初次打开时从顶到底都能看到细雪。
+    const count = Math.min(48, Math.ceil(width * height / 850));
+    flakes.length = Math.min(flakes.length, count);
+    while (flakes.length < count) {
+      flakes.push({
+        x: Math.random(),
+        y: (flakes.length + Math.random()) / count * (height - 2),
+        phase: Math.random() * Math.PI * 2,
+        speed: 5 + Math.random() * 5,
+        radius: 0.7 + Math.random() * 0.75,
+      });
+    }
+    paint(0);
+    if (!reducedMotion.matches && timer == null) {
+      lastFrame = performance.now();
+      timer = setInterval(tick, 50);
+    }
+  }
+
+  // 只处理已保存且实际发生变化的偏好，后台快照不会重建定时器或粒子。
+  function configure(speed, nextStyle, visible) {
+    const nextRate = speedRates[speed];
+    if (rate === nextRate && style === nextStyle && windowVisible === visible) return;
+    rate = nextRate;
+    style = nextStyle;
+    windowVisible = visible;
+    sync();
+  }
+
+  // 关闭动效或窗口时移除全部订阅，释放粒子及高分屏画布的像素缓冲。
+  function destroy() {
+    disposed = true;
+    clearInterval(timer);
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', sync);
+    reducedMotion.removeEventListener('change', sync);
+    flakes.length = 0;
+    canvas.hidden = true;
+    canvas.width = canvas.height = 0;
+  }
+
+  canvas.hidden = false;
+  const observer = new ResizeObserver(sync);
+  observer.observe(canvas, { box: 'device-pixel-content-box' });
+  document.addEventListener('visibilitychange', sync);
+  reducedMotion.addEventListener('change', sync);
+  return { configure, destroy };
+}

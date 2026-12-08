@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -53,16 +54,16 @@ export class AccountTests extends EventEmitter {
   // 所有账号只能从当前总览映射，界面不能传入自己的 home、代理或可执行文件。
   targets(ids) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 20 || ids.some((id) => typeof id !== 'string'))
-      throw new Error('请选择 1 至 20 个账户总览中的账号');
+      throw new Error(t('account-tests.choose-1-to-20-accounts-from-account'));
     const all = this.getInstances();
     const targets = [...new Set(ids)].map((id) => all.find((i) => i.id === id));
-    if (targets.some((i) => !i)) throw new Error('所选实例已不在账户总览中，请重新选择');
+    if (targets.some((i) => !i)) throw new Error(t('account-tests.the-selected-instances-no-longer-appear-in'));
     return targets;
   }
 
   // 先逐账号读取模型，再取共同模型与思考强度；单个失败不会伪造成可用。
   async models(ids) {
-    if (this.stopped) throw new Error('应用正在退出');
+    if (this.stopped) throw new Error(t('dashboard.the-app-is-closing'));
     const targets = this.targets(ids);
     const sequence = this.catalogSequence = (this.catalogSequence || 0) + 1;
     for (const controller of this.catalogControllers) controller.abort();
@@ -124,16 +125,16 @@ export class AccountTests extends EventEmitter {
 
   // 创建记录前验证全部输入并锁定活动批次，重复点击不会重复消耗额度。
   async start(value) {
-    if (this.stopped) throw new Error('应用正在退出');
-    if (this.active || this.starting) throw new Error('已有测试正在运行，请等待完成或先停止');
-    if (!value || !['pelican', 'custom'].includes(value.kind)) throw new Error('请选择有效的测试题目');
+    if (this.stopped) throw new Error(t('dashboard.the-app-is-closing'));
+    if (this.active || this.starting) throw new Error(t('account-tests.a-test-is-already-running-wait-for'));
+    if (!value || !['pelican', 'custom'].includes(value.kind)) throw new Error(t('account-tests.choose-a-valid-test-prompt'));
     const prompt = typeof value.prompt === 'string' ? value.prompt.trim() : '';
-    if (!prompt || prompt.length > 20000) throw new Error('请输入 1 至 20000 字的提示词');
+    if (!prompt || prompt.length > 20000) throw new Error(t('account-tests.enter-a-prompt-of-1-to-20'));
     if (typeof value.model !== 'string' || !value.model.trim() || value.model.length > 150)
-      throw new Error('请先读取并选择可用模型');
-    if (typeof value.effort !== 'string' || value.effort.length > 24) throw new Error('请选择有效的思考强度');
-    if (![1, 2, 3].includes(value.concurrency)) throw new Error('并发数应为 1 至 3');
-    if (!['text', 'html'].includes(value.format)) throw new Error('请选择文本或 HTML 输出');
+      throw new Error(t('account-tests.load-the-available-models-then-choose-one'));
+    if (typeof value.effort !== 'string' || value.effort.length > 24) throw new Error(t('account-tests.choose-a-valid-reasoning-effort'));
+    if (![1, 2, 3].includes(value.concurrency)) throw new Error(t('account-tests.concurrency-must-be-between-1-and-3'));
+    if (!['text', 'html'].includes(value.format)) throw new Error(t('account-tests.choose-text-or-html-output'));
     const targets = this.targets(value.instanceIds);
     const settings = this.getSettings();
     const run = {
@@ -156,7 +157,7 @@ export class AccountTests extends EventEmitter {
         run.finishedAt = Date.now();
         for (const result of run.results) result.status = 'cancelled';
         await this.save(run);
-        throw new Error('应用正在退出，测试未开始');
+        throw new Error(t('account-tests.the-app-is-closing-the-test-did'));
       }
       const active = { run, targets, controllers: new Map(), cancelled: false };
       this.active = active;
@@ -185,7 +186,7 @@ export class AccountTests extends EventEmitter {
         try {
           // 队列等待期间账号可能被移除，执行前再次确认其所属目录。
           const current = this.targets([instance.id])[0];
-          if (current.home !== instance.home) throw new AccountTestError('实例目录发生变化，请重新创建测试');
+          if (current.home !== instance.home) throw new AccountTestError(t('account-tests.the-instance-folder-changed-start-a-new'));
           const output = await this.runner(instance.home, {
             ...this.getRuntime(instance.id), prompt: run.prompt, model: run.model, effort: run.effort, format: run.format,
             signal: controller.signal,
@@ -198,7 +199,7 @@ export class AccountTests extends EventEmitter {
               this.publish(run);
               if (Date.now() - (active.savedAt || 0) > 1500) {
                 active.savedAt = Date.now();
-                void this.save(run).catch(() => { run.storageError = '部分输出暂未保存，请检查磁盘空间'; });
+                void this.save(run).catch(() => { run.storageError = t('account-tests.some-output-has-not-been-saved-check'); });
               }
             },
           });
@@ -220,7 +221,7 @@ export class AccountTests extends EventEmitter {
           result.finishedAt = Date.now();
           result.durationMs ??= result.finishedAt - result.startedAt;
           active.controllers.delete(instance.id);
-          await this.save(run).catch(() => { run.storageError = '测试记录保存失败，请检查磁盘空间并导出当前结果'; });
+          await this.save(run).catch(() => { run.storageError = t('account-tests.couldn-t-save-the-test-run-check'); });
           this.publish(run, true);
         }
       }
@@ -234,7 +235,7 @@ export class AccountTests extends EventEmitter {
       }
       run.status = active.cancelled ? 'cancelled' : run.results.every((r) => r.status === 'completed') ? 'completed' : 'failed';
       run.finishedAt = Date.now();
-      await this.save(run).catch(() => { run.storageError = '测试记录保存失败，请导出当前结果'; });
+      await this.save(run).catch(() => { run.storageError = t('account-tests.couldn-t-save-the-test-run-export'); });
       this.publish(run, true);
     }
   }
@@ -254,20 +255,20 @@ export class AccountTests extends EventEmitter {
 
   // 读取单条历史前检查编号、大小和基础结构，退出遗留的任务显示为已中断。
   async read(id) {
-    if (!RECORD_ID.test(id || '')) throw new Error('无效的测试记录编号');
+    if (!RECORD_ID.test(id || '')) throw new Error(t('account-tests.invalid-test-run-id'));
     if (this.active?.run.id === id) return structuredClone(this.active.run);
     await this.ready;
     const file = path.join(this.directory, `${id}.json`);
     try {
-      if ((await fs.stat(file)).size > 12 * 1024 * 1024) throw new Error('记录过大');
+      if ((await fs.stat(file)).size > 12 * 1024 * 1024) throw new Error(t('account-tests.test-run-too-large'));
       const run = JSON.parse(await fs.readFile(file, 'utf8'));
-      if (run.id !== id || !Array.isArray(run.results) || typeof run.prompt !== 'string') throw new Error('记录损坏');
+      if (run.id !== id || !Array.isArray(run.results) || typeof run.prompt !== 'string') throw new Error(t('account-tests.test-run-is-corrupted'));
       if (run.status === 'running') {
         run.status = 'interrupted';
         for (const result of run.results) if (PENDING.has(result.status)) result.status = 'interrupted';
       }
       return run;
-    } catch { throw new Error('测试记录不存在或无法读取'); }
+    } catch { throw new Error(t('account-tests.test-run-is-missing-or-unreadable')); }
   }
 
   // 历史按时间分页，读取损坏的单条文件不会使其他记录消失。
@@ -287,8 +288,8 @@ export class AccountTests extends EventEmitter {
 
   // 删除只作用于已结束的指定记录，运行中的测试需要先停止。
   async remove(id) {
-    if (!RECORD_ID.test(id || '')) throw new Error('无效的测试记录编号');
-    if (this.active?.run.id === id) throw new Error('请先停止测试再删除记录');
+    if (!RECORD_ID.test(id || '')) throw new Error(t('account-tests.invalid-test-run-id'));
+    if (this.active?.run.id === id) throw new Error(t('account-tests.stop-the-test-before-deleting-this-run'));
     await this.writes.catch(() => {});
     await fs.rm(path.join(this.directory, `${id}.json`));
     return true;
@@ -297,7 +298,7 @@ export class AccountTests extends EventEmitter {
   // 单项重测创建新记录，原回答和原参数保持可追溯。
   async retry({ id, instanceId }) {
     const previous = await this.read(id);
-    if (!previous.results.some((r) => r.instanceId === instanceId)) throw new Error('该账号不属于这条测试记录');
+    if (!previous.results.some((r) => r.instanceId === instanceId)) throw new Error(t('account-tests.this-account-is-not-part-of-the'));
     return this.start({ ...previous, instanceIds: [instanceId], concurrency: 1 });
   }
 

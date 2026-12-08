@@ -168,7 +168,7 @@ export async function verifyKannaOutfits(pet, dashboard, clickMenu, data, artifa
     /找不到可切换的康娜服饰/);
   await dashboard.screenshot({ path: path.join(artifacts, 'outfit-picker.png'), animations: 'disabled' });
   // 普通偏好保存也应保留刚选的衣服，避免旧草稿覆盖款式。
-  await dashboard.getByRole('button', { name: '偏好设置', exact: true }).click();
+  await dashboard.getByRole('button', { name: '系统设置', exact: true }).click();
   await dashboard.locator('#natural-blink').setChecked(false);
   await dashboard.locator('#save-settings').click();
   await dashboard.locator('#dirty-hint[data-dirty="false"]').waitFor();

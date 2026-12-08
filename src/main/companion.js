@@ -1,3 +1,5 @@
+import { languageFor } from '../core/locales.js';
+import { locale, t } from '../shared/i18n.js';
 import {
   BrowserWindow,
   Menu,
@@ -27,7 +29,7 @@ import {
 } from '../shared/geometry.js';
 import { DragGesture } from '../shared/gesture.js';
 import { StateStore } from './state-store.js';
-import { dialogueLine, PRAYER_TEXT } from '../shared/dialogue.js';
+import { dialogueLine, prayerText } from '../shared/dialogue.js';
 import { EYE_ARTWORK, eyeTrackingEnabled } from '../shared/gaze.js';
 import { shouldFaceLeft } from '../shared/facing.js';
 import { followWindowStack, followWindowFloating, followDisplayFrame } from '../shared/follow-window.js';
@@ -58,10 +60,10 @@ export function companionAppearance(settings, assetDirectory, status = 'idle') {
 }
 
 // 动作菜单根据角色已有的表情与动作素材提供预览。
-const TASK_ACTIONS = [['完成', 'happy'], ['失败', 'sad']];
+const TASK_ACTIONS = [['companion.complete', 'happy'], ['companion.failure', 'sad']];
 const CHARACTER_ACTIONS = {
-  dragon: [['发光', 'happy'], ['哭泣', 'sad'], ['祈祷', 'prayer'], ...DRAGON_FACE_EXPRESSIONS],
-  maro: [...TASK_ACTIONS, ['捋头发', 'hair']],
+  dragon: [['companion.glow', 'happy'], ['companion.cry', 'sad'], ['companion.pray', 'prayer'], ...DRAGON_FACE_EXPRESSIONS],
+  maro: [...TASK_ACTIONS, ['companion.brush-hair', 'hair']],
   kokkoro: TASK_ACTIONS,
   kanna: TASK_ACTIONS,
 };
@@ -118,7 +120,7 @@ export class Companion {
     // 内置龙娘的尺寸按原画标定，窗口布局可以直接使用。
     const image = nativeImage.createFromPath(isDragonAsset(this.appearance.asset) ? defaultImage : this.appearance.assetPath || defaultImage);
     if (image.isEmpty())
-      throw new Error('龙娘素材无法读取，请检查 assets/characters/codex-dragon-girl.png。');
+      throw new Error(t('companion.dragongirl-artwork-could-not-be-read-check'));
     const dimensions = image.getSize();
     this.imageRatio = dimensions.height / dimensions.width;
     this.restore();
@@ -127,7 +129,7 @@ export class Companion {
     const ready = new Promise((resolve, reject) => {
       this.resolveReady = resolve;
       this.startupTimer = setTimeout(
-        () => reject(new Error('角色或气泡界面未能完成加载，请检查启动日志。')),
+        () => reject(new Error(t('companion.the-companion-or-bubble-window-failed-to'))),
         15000,
       );
     });
@@ -141,7 +143,7 @@ export class Companion {
     await ready;
     if (!this.secondary) {
       this.tray = new Tray(image.resize({ width: 22, height: 20 }));
-      this.tray.setToolTip('龙娘 · 右键角色打开设置');
+      this.tray.setToolTip(t('companion.dragongirl-right-click-the-companion-to-open'));
       this.updateMenu();
       this.tray.on('click', () => {
         if (this.delegate) this.delegate.openDashboard();
@@ -192,7 +194,7 @@ export class Companion {
       focusable: false,
       acceptFirstMouse: true,
       backgroundColor: '#00000000',
-      title: view === 'character' ? '龙娘' : '龙娘的气泡',
+      title: view === 'character' ? t('ui.dragongirl') : t('ui.dragongirl-bubble'),
       webPreferences: {
         preload: path.join(ROOT, 'src/main/preload.cjs'),
         contextIsolation: true,
@@ -259,10 +261,10 @@ export class Companion {
     const locate = (event, view) => [...Companion.registry].find((c) => c.accepts(event, view));
     ipcMain.handle('dg:bootstrap', (event) => {
       const c = locate(event, 'character');
-      if (c) return c.characterModel();
+      if (c) return { ...c.characterModel(), language: languageFor(locale) };
       const b = locate(event, 'bubble');
-      if (b) return b.bubbleModel;
-      throw new Error('无效的窗口来源');
+      if (b) return { ...b.bubbleModel, language: languageFor(locale) };
+      throw new Error(t('companion.invalid-window-source'));
     });
     ipcMain.on('dg:ready', (event) => {
       for (const view of ['character', 'bubble']) {
@@ -554,7 +556,7 @@ export class Companion {
   prayForCode() {
     if (this.stopping || characterByAsset(this.appearance.asset)?.id !== 'dragon') return;
     this.show();
-    this.showBubble(PRAYER_TEXT, 'prayer');
+    this.showBubble(prayerText(), 'prayer');
   }
 
   // 正常结束后先释放震荡波，手动收起只取消本轮打字。
@@ -705,6 +707,16 @@ export class Companion {
     }
   }
 
+  // 托盘菜单、桌宠和气泡同步新语言，已打开的用量气泡更新额度文案。
+  updateLanguage(language) {
+    this.tray?.setToolTip(t('companion.dragongirl-right-click-the-companion-to-open'));
+    this.updateMenu();
+    for (const window of this.windows.values()) {
+      if (!window.isDestroyed()) window.webContents.send('dg:locale', language);
+    }
+    this.refreshUsageBubble();
+  }
+
   // 实际窗口随角色移动；只有内容、测量状态或窗口内的图形变化时才通知渲染端。
   positionBubble(notify = false) {
     const limits = this.bubbleLimits();
@@ -815,7 +827,7 @@ export class Companion {
   persist() {
     this.store.save(this.state).catch((error) => {
       console.error('位置与设置保存失败：', error.message);
-      this.tray?.setToolTip('龙娘 · 设置暂未保存，请检查用户目录写入权限');
+      this.tray?.setToolTip(t('companion.dragongirl-settings-could-not-be-saved-check'));
     });
   }
 
@@ -865,32 +877,32 @@ export class Companion {
     const characterId = characterByAsset(this.appearance.asset)?.id;
     const actions = CHARACTER_ACTIONS[characterId] ?? [];
     return Menu.buildFromTemplate([
-      { label: this.instanceName || '龙娘', enabled: false },
+      { label: this.instanceName || t('ui.dragongirl'), enabled: false },
       ...(this.delegate
         ? [
-            { label: '用量总览与设置…', click: () => this.delegate.openDashboard() },
-            { label: '刷新全部账户', click: () => this.delegate.refresh() },
+            { label: t('companion.usage-overview-settings'), click: () => this.delegate.openDashboard() },
+            { label: t('companion.refresh-all-accounts'), click: () => this.delegate.refresh() },
           ]
         : []),
       { type: 'separator' },
-      ...(this.delegate?.selectCharacter ? [{ label: '切换角色', submenu: this.characterMenuItems() }] : []),
+      ...(this.delegate?.selectCharacter ? [{ label: t('companion.switch-companion'), submenu: this.characterMenuItems() }] : []),
       // 只有默认龙娘有合掌素材；托盘与右键共用此入口。
       {
-        label: '祈祷式编程',
+        label: t('companion.prayer-coding'),
         enabled: characterId === 'dragon',
         click: () => this.prayForCode(),
       },
-      { label: this.visible ? '暂时收起' : '叫出龙娘', click: () => this.toggleVisibility() },
+      { label: this.visible ? t('companion.hide-companion') : t('companion.show-dragongirl'), click: () => this.toggleVisibility() },
       {
-        label: '说句话',
+        label: t('companion.say-something'),
         click: () => this.speak(),
       },
       // 角色有可用动作且动态表情开启时，才启用手动预览。
       {
-        label: '动作',
+        label: t('companion.actions'),
         enabled: actions.length > 0 && this.appearance.settings?.expressionsEnabled !== false,
         submenu: actions.map(([label, name]) => ({
-          label,
+          label: t(label),
           enabled: name !== 'hair' || this.appearance.settings?.motion !== false,
           click: () => {
             this.show();
@@ -899,14 +911,14 @@ export class Companion {
         })),
       },
       {
-        label: '大小',
+        label: t('companion.size'),
         submenu: [
-          ['迷你 · 50%', 0.5],
-          ['轻巧 · 60%', 0.6],
-          ['小巧 · 75%', 0.75],
-          ['标准 · 100%', 1],
-          ['稍大 · 125%', 1.25],
-          ['大号 · 150%', 1.5],
+          [t('companion.mini-50'), 0.5],
+          [t('companion.compact-60'), 0.6],
+          [t('companion.small-75'), 0.75],
+          [t('companion.standard-100'), 1],
+          [t('companion.larger-125'), 1.25],
+          [t('companion.large-150'), 1.5],
         ].map(([label, scale]) => ({
           label,
           type: 'radio',
@@ -915,7 +927,7 @@ export class Companion {
         })),
       },
       {
-        label: '靠近屏幕边缘时吸附',
+        label: t('companion.snap-to-screen-edges'),
         type: 'checkbox',
         checked: this.state.snapEnabled,
         click: (item) => {
@@ -925,7 +937,7 @@ export class Companion {
         },
       },
       {
-        label: '点击时显示气泡',
+        label: t('companion.show-bubble-on-click'),
         type: 'checkbox',
         checked: this.state.speechEnabled,
         click: (item) => {
@@ -935,24 +947,24 @@ export class Companion {
           this.updateMenu();
         },
       },
-      { label: '回到右下角', click: () => this.resetPosition() },
+      { label: t('companion.return-to-lower-right-corner'), click: () => this.resetPosition() },
       { type: 'separator' },
       {
         label: this.shortcutRegistered
           ? process.platform === 'darwin'
-            ? '显示 / 隐藏：⌘⌥⇧D'
-            : '显示 / 隐藏：Ctrl+Alt+Shift+D'
-          : '可从菜单栏 / 托盘重新叫出龙娘',
+            ? t('companion.show-hide-d')
+            : t('companion.show-hide-ctrl-alt-shift-d')
+          : t('companion.show-dragongirl-again-from-the-menu-bar'),
         enabled: false,
       },
-      { label: '退出龙娘', click: () => app.quit() },
+      { label: t('companion.quit-dragongirl'), click: () => app.quit() },
     ]);
   }
 
   // 仅菜单内容变化时重建托盘菜单，频繁窗口快照不会打断正在展开的菜单。
   updateMenu() {
     if (this.stopping || !this.tray || this.tray.isDestroyed()) return;
-    const key = JSON.stringify([this.instanceName, !!this.delegate, this.visible, this.state.scale,
+    const key = JSON.stringify([locale, this.instanceName, !!this.delegate, this.visible, this.state.scale,
       this.state.snapEnabled, this.state.speechEnabled, this.shortcutRegistered,
       this.appearance.asset, this.appearance.settings?.expressionsEnabled]);
     if (key === this.menuKey) return;

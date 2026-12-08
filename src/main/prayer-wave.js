@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron';
 import { fileURLToPath } from 'node:url';
+import { locale, t } from '../shared/i18n.js';
 import { clamp } from '../shared/geometry.js';
 import { followWindowFloating } from '../shared/follow-window.js';
 import { PRAYER_WAVE_MS } from '../shared/prayer-wave.js';
@@ -30,6 +31,8 @@ export class PrayerWave {
     const bounds = this.window.getContentBounds();
     const origin = this.getOrigin();
     this.window.webContents.send('dg:prayer-wave', {
+      // 波纹页只需窗口标题和语言标签，不传整份语言目录。
+      title: t('ui.prayer-ripple'), locale,
       x: clamp(origin.x - bounds.x, 0, bounds.width),
       y: clamp(origin.y - bounds.y, 0, bounds.height),
     });
@@ -44,7 +47,7 @@ export class PrayerWave {
         show: false, transparent: true, frame: false, hasShadow: false,
         resizable: false, movable: false, focusable: false, skipTaskbar: true,
         fullscreenable: false, minimizable: false, maximizable: false,
-        backgroundColor: '#00000000', title: '祈祷震荡波',
+        backgroundColor: '#00000000', title: t('ui.prayer-ripple'),
         ...Object.fromEntries(RECT_KEYS.map((key) => [key, Math.round(target.frame[key])])),
         webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false },
       });

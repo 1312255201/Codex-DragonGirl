@@ -1004,7 +1004,7 @@ try {
   assert.equal(await pet.locator('#prayer-half').evaluate((canvas) => canvas.getContext('2d')
     .getImageData(100, 858, 1, 1).data[3]), 0);
   // 普通偏好草稿保留未保存的改动，随后保存也不会切回旧角色。
-  const settingsNav = dashboard.getByRole('button', { name: '偏好设置', exact: true });
+  const settingsNav = dashboard.getByRole('button', { name: '系统设置', exact: true });
   await settingsNav.click();
   await dashboard.locator('#natural-blink').setChecked(true);
   await config.click();

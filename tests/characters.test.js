@@ -11,8 +11,7 @@ import { KANNA_OUTFITS, KANNA_OUTFIT_REGION } from '../src/shared/kanna-outfits.
 import { MARO_OUTFITS, MARO_OUTFIT_OFFSETS, findMaroOutfit, maroGroomingPose, maroOutfitLayer } from '../src/shared/maro-outfits.js';
 import { imagePoint } from '../src/shared/hit-test.js';
 import { dialogueLine } from '../src/shared/dialogue.js';
-import { KOKKORO_DIALOGUE } from '../src/shared/kokkoro-dialogue.js';
-import { KANNA_DIALOGUE } from '../src/shared/kanna-dialogue.js';
+import { defaultCatalog } from '../src/shared/i18n.js';
 import { KANNA_PORTRAIT, KOKKORO_PORTRAIT } from '../src/renderer/portrait-artwork.js';
 
 // 防止打包时误换成旧的低清网格或缺帧；首尾必须与用户确认的待机原图完全一致。
@@ -142,7 +141,8 @@ test('角色选择持久化而不覆盖其他用户偏好', async () => {
 });
 
 // 日常和三类任务分别轮换，切换角色时不能混用其他角色的气泡。
-for (const [id, dialogue] of Object.entries({ kokkoro: KOKKORO_DIALOGUE, kanna: KANNA_DIALOGUE })) {
+for (const id of ['kokkoro', 'kanna']) {
+  const dialogue = defaultCatalog.dialogues[id];
   test(id + ' 使用独立的日常、完成、失败和取消台词', () => {
     assert.equal(dialogue.chat.length, 24);
     assert.equal(dialogue.complete.length + dialogue.error.length + dialogue.cancelled.length, 10);

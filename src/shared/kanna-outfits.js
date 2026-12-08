@@ -1,3 +1,4 @@
+import { localizedFields } from './i18n.js';
 const ROOT = 'assets/characters/kanna/';
 
 // 所有服装都以同一张待机图为底，裁切区从表情画布底边下方开始。
@@ -7,16 +8,16 @@ export const KANNA_OUTFIT_REGION = Object.freeze({
 
 // 衣柜使用独立绘制的完整服饰图标，立绘素材在保护遮罩内与原画合成。
 export const KANNA_OUTFITS = Object.freeze([
-  { id: 'original', name: '原版服饰', icon: ROOT + 'gear/clothes.webp' },
-  { id: 'school', name: '校园装' },
-  { id: 'sports', name: '运动会体操服' },
-  { id: 'yukata', name: '夏祭绣球花浴衣' },
-].map(({ id, name, icon }) => Object.freeze({
+  { id: 'original', name: 'maro-outfits.original-outfit', icon: ROOT + 'gear/clothes.webp' },
+  { id: 'school', name: 'kanna-outfits.school-uniform' },
+  { id: 'sports', name: 'kanna-outfits.sports-uniform' },
+  { id: 'yukata', name: 'kanna-outfits.festival-hydrangea-yukata' },
+].map(({ id, name, icon }) => Object.freeze(localizedFields({
   id,
   name,
   icon: icon ?? ROOT + 'gear/' + id + '-icon.webp',
   image: id === 'original' ? null : ROOT + 'outfits/' + id + '.png',
-})));
+}, 'name'))));
 
 // 旧设置和无法识别的款式都回到原版服饰。
 export function kannaOutfit(id) {

@@ -1,3 +1,5 @@
+import { locale, t, useLanguage } from '../shared/i18n.js';
+import { translateDocument } from './i18n-dom.js';
 import { BUBBLE_FRAME, BUBBLE_SIZE, bubbleOutline } from '../shared/geometry.js';
 import { quotaResetTime } from '../shared/time.js';
 import { tokenDisplayParts } from '../shared/presentation.js';
@@ -12,8 +14,6 @@ const plan = document.getElementById('plan');
 const quotaTitle = document.getElementById('quota-title');
 const tail = document.getElementById('tail');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const prayerWords = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-const prayerGraphemes = new Intl.Segmenter('zh-CN', { granularity: 'grapheme' });
 // 二十秒包含气泡开场和最后一个字的渐显。标点用稍长的节拍，空格快速带过。
 const PRAYER_PLAYBACK_MS = 20_000;
 const PRAYER_START_MS = 100;
@@ -49,11 +49,11 @@ function renderUsage(usage) {
     const remaining = quota.remaining > 0 && quota.remaining < 1 ? '<1' : Math.round(quota.remaining);
     // Pro 的补位行明确标注无限制，百分比与电量条的来源通过悬停和辅助功能说明。
     const reset = quota.isUnlimited
-      ? { text: '无限制', title: '5 小时无限制；电量条和百分比参考周额度，实际可用量仍受周额度限制' }
+      ? { text: t('bubble.unlimited'), title: t('bubble.the-5-hour-window-has-no-separate') }
       : quotaResetTime(quota.resetsAt, usage.timezone);
     // 周限制影响可用量，保留真实 5h 重置时间，并在悬停与辅助说明中解释原因。
-    const blockedNote = quota.isBlockedByWeeklyLimit ? '周额度已耗尽，5 小时额度暂不可用' : '';
-    if (blockedNote) row.title = `${blockedNote}；${reset.title}`;
+    const blockedNote = quota.isBlockedByWeeklyLimit ? t('dashboard.weekly-quota-is-exhausted-the-5-hour') : '';
+    if (blockedNote) row.title = `${blockedNote} · ${reset.title}`;
     else if (quota.isUnlimited) row.title = reset.title;
     const resetTime = element('span', 'quota-reset', reset.text);
     resetTime.title = reset.title;
@@ -61,13 +61,13 @@ function renderUsage(usage) {
     const meter = element('div', 'quota-meter');
     const battery = element('div', 'quota-battery');
     battery.setAttribute('role', 'meter');
-    battery.setAttribute('aria-label', quota.isUnlimited ? '5 小时展示进度（参考周额度）' : `${quota.label}剩余额度`);
+    battery.setAttribute('aria-label', quota.isUnlimited ? t('bubble.5-hour-progress-based-on-the-weekly') : t('bubble.remaining-quota-for', { 0: quota.label }));
     battery.setAttribute('aria-valuemin', '0');
     battery.setAttribute('aria-valuemax', '100');
     battery.setAttribute('aria-valuenow', String(quota.remaining));
     battery.setAttribute('aria-valuetext', blockedNote
-      ? `剩余 0%，${blockedNote}，${reset.title}`
-      : quota.isUnlimited ? `5 小时无限制；周额度剩余 ${remaining}%` : `剩余 ${remaining}%，${reset.title}`);
+      ? t('bubble.0-left', { 0: blockedNote, 1: reset.title })
+      : quota.isUnlimited ? t('bubble.unlimited-5-hour-window-weekly-quota-remaining', { 0: remaining }) : t('bubble.left', { 0: remaining, 1: reset.title }));
     // 每格保留实际填充比例，低于 10% 仍可分辨，零额度不点亮任何格子。
     for (let index = 0; index < 10; index += 1) {
       const segment = element('span', 'battery-segment');
@@ -87,13 +87,13 @@ function renderUsage(usage) {
   // 今日用量整行居中，文字与数字使用同一小字号自然连排，数字仅通过颜色区分。
   const tokens = tokenDisplayParts(usage.tokens);
   today.append(
-    element('span', 'metric-label', '今日'),
+    element('span', 'metric-label', t('ui.today')),
     document.createTextNode(' '),
     element('span', 'metric-value', tokens.number),
     document.createTextNode(tokens.unit ? '' : ' '),
-    element('span', 'metric-unit', tokens.unit ? `${tokens.unit} Tokens` : 'Tokens'),
+    element('span', 'metric-unit', tokens.unit ? `${tokens.unit} ${t('ui.tokens')}` : t('ui.tokens')),
   );
-  today.setAttribute('aria-label', `今日已用 ${usage.tokens} Tokens`);
+  today.setAttribute('aria-label', t('bubble.used-tokens-today', { 0: usage.tokens }));
   footer.append(today);
   content.append(footer);
   message.replaceChildren(content);
@@ -107,7 +107,7 @@ function withoutFinalPunctuation(text) {
 // 标签和值分别排版，让每个指标可以完整显示，辅助阅读也能正确配对。
 function renderCompletion({ title, metrics }) {
   const details = element('dl', 'completion-details');
-  details.setAttribute('aria-label', '本轮用量');
+  details.setAttribute('aria-label', t('bubble.usage-for-this-turn'));
   for (const { label, value } of metrics) {
     const metric = element('div', 'completion-metric');
     metric.append(element('dt', 'completion-label', label), element('dd', 'completion-value', value));
@@ -152,11 +152,11 @@ function measure(model, scrollTop = 0) {
   // 测量在未滚动的坐标中进行，结束后恢复已有阅读位置，不让后台刷新把长内容推回顶部。
   contentPane.scrollTop = Math.min(scrollTop, Math.max(0, contentPane.scrollHeight - contentPane.clientHeight));
   const label = model.kind === 'usage'
-    ? '点击角色或气泡查看一句语录，再点收起'
-    : model.kind === 'prayer' ? '点击收起祷文，可用滚轮回看'
-    : '点击收起气泡';
+    ? t('bubble.click-the-companion-or-bubble-for-a')
+    : model.kind === 'prayer' ? t('bubble.click-to-dismiss-the-prayer-scroll-to')
+    : t('ui.click-to-dismiss');
   bubble.setAttribute('aria-label', scrollable && model.kind !== 'prayer'
-    ? `${label}，长内容可用滚轮查看`
+    ? t('bubble.scroll-to-read-more', { 0: label })
     : label);
   bridge.measureBubble({
     revision: model.revision,
@@ -220,6 +220,9 @@ function typePrayerFrame(now) {
 
 // 在气泡完成排版后开打，正文用纯文本写入，逐字变化不打扰屏幕阅读器。
 function startPrayerTyping(model) {
+  // 使用当前语言的分词规则排版，避免日文和韩文的祷文在词中断行。
+  const prayerWords = new Intl.Segmenter(locale, { granularity: 'word' });
+  const prayerGraphemes = new Intl.Segmenter(locale, { granularity: 'grapheme' });
   // 按字素播放，给同一单词和不能开行的标点预留字宽，避免半个单词打到一半才换行。
   const letters = Array.from(prayerWords.segment(model.text)).flatMap(({ segment: word, index }) => {
     const punctuation = model.text.slice(index + word.length).match(/^[，。！？、；：]+/)?.[0] ?? '';
@@ -377,7 +380,15 @@ async function start() {
   document.documentElement.style.setProperty('--max-width', `${BUBBLE_SIZE.width}px`);
   document.documentElement.style.setProperty('--max-height', `${BUBBLE_SIZE.height}px`);
   bridge.onBubble(updateBubble);
-  updateBubble(await bridge.bootstrap());
+  const model = await bridge.bootstrap();
+  useLanguage(model.language);
+  translateDocument();
+  updateBubble(model);
+  // 正在显示的用量由主进程随后推送新文案，显示轮次和交互状态保持连续。
+  bridge.onLocale((language) => {
+    useLanguage(language);
+    translateDocument();
+  });
   bridge.onCursor(point => routeCursor(point, point.refresh === true));
   bridge.onInputState((enabled) => {
     lastInteractive = enabled;

@@ -1,3 +1,4 @@
+import { defaultText } from '../shared/i18n.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -49,16 +50,16 @@ export function accountTestError(error) {
   if (error instanceof AccountTestError) return error;
   const message = String(error?.message || error);
   if (/401|unauthorized|refresh.token|authentication|not.logged.in/i.test(message))
-    return new AccountTestError('登录状态失效，请在对应实例重新登录');
+    return new AccountTestError(defaultText('diagnostic.test-login'));
   if (/429|quota|usage.limit|rate.limit|too many requests/i.test(message))
-    return new AccountTestError('账号额度不足或请求被限流，请稍后重试');
+    return new AccountTestError(defaultText('diagnostic.test-limit'));
   if (/model.*(not|unsupported|access)|unsupported.*model|invalid.model/i.test(message))
-    return new AccountTestError('该账号当前无法使用所选模型，请重新读取模型列表');
+    return new AccountTestError(defaultText('diagnostic.test-model'));
   if (/timeout|timed out|network|connect|sending request|deadline/i.test(message))
-    return new AccountTestError('连接失败或超时，请检查对应实例的代理和网络');
+    return new AccountTestError(defaultText('diagnostic.test-network'));
   if (/method not found|invalid params|-3260[12]/i.test(message))
-    return new AccountTestError('当前 Codex CLI 不支持测试协议，请更新对应客户端');
-  return new AccountTestError('模型请求失败，请刷新登录状态或更换可用模型后重试');
+    return new AccountTestError(defaultText('diagnostic.test-protocol'));
+  return new AccountTestError(defaultText('diagnostic.test-request'));
 }
 
 // 每次连接独占一个由龙娘启动的子进程，响应、通知与请求超时分别处理。
@@ -74,14 +75,14 @@ class TestRpc extends EventEmitter {
     child.stdout.on('data', (chunk) => this.receive(this.decoder.write(chunk)));
     child.stdin.on('error', () => {});
     child.on('error', (error) => this.fail(error));
-    child.on('exit', () => this.fail(new AccountTestError('测试进程已退出，请检查 Codex CLI')));
+    child.on('exit', () => this.fail(new AccountTestError(defaultText('diagnostic.test-exit'))));
   }
 
   // UTF-8 解码器保留跨数据块的中文字符，异常大消息不能无限占用内存。
   receive(chunk) {
     this.buffer += chunk;
     if (this.buffer.length > 2 * 1024 * 1024) {
-      this.fail(new AccountTestError('测试服务返回的消息过大'));
+      this.fail(new AccountTestError(defaultText('diagnostic.test-large-message')));
       void this.close();
       return;
     }
@@ -100,7 +101,7 @@ class TestRpc extends EventEmitter {
       } else if (message.method && message.id !== undefined) {
         // 测试不接受额外的工具、权限或交互请求，也不自动放宽原有沙箱。
         this.send({ id: message.id, error: { code: -32601, message: 'Account tests do not allow tools or approvals' } });
-        this.emit('failure', new AccountTestError('测试请求了工具或额外权限，已停止本次生成'));
+        this.emit('failure', new AccountTestError(defaultText('diagnostic.test-permission')));
       } else if (message.method) this.emit('notification', message);
     }
   }
@@ -113,12 +114,12 @@ class TestRpc extends EventEmitter {
 
   // 每个协议请求都有自己的截止时间，关闭连接后及时拒绝所有等待者。
   request(method, params = {}, timeout = 20000) {
-    if (this.closed || this.failure) return Promise.reject(this.failure || new AccountTestError('测试连接已关闭'));
+    if (this.closed || this.failure) return Promise.reject(this.failure || new AccountTestError(defaultText('diagnostic.test-closed')));
     return new Promise((resolve, reject) => {
       const id = ++this.sequence;
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new AccountTestError('测试服务响应超时，请检查对应实例的网络'));
+        reject(new AccountTestError(defaultText('diagnostic.test-timeout')));
       }, timeout);
       this.pending.set(id, { resolve, reject, timer });
       this.send({ id, method, params });
@@ -143,7 +144,7 @@ class TestRpc extends EventEmitter {
     this.closed = true;
     for (const request of this.pending.values()) {
       clearTimeout(request.timer);
-      request.reject(new AccountTestError('测试连接已关闭'));
+      request.reject(new AccountTestError(defaultText('diagnostic.test-closed')));
     }
     this.pending.clear();
     this.closing = new Promise((resolve) => {
@@ -159,10 +160,10 @@ class TestRpc extends EventEmitter {
 
 // 空目录隔离项目指令；保留账号自己的认证与代理，由 CLI 正常管理登录续期。
 async function connect(home, options, callback) {
-  if (options.signal?.aborted) throw new AccountTestError('测试已取消', 'cancelled');
+  if (options.signal?.aborted) throw new AccountTestError(defaultText('diagnostic.test-cancel'), 'cancelled');
   const cli = options.executable || await locateCodex(options.appPath, { signal: options.signal }).catch(() => {
-    if (options.signal?.aborted) throw new AccountTestError('测试已取消', 'cancelled');
-    throw new AccountTestError('找不到 Codex CLI，请安装对应客户端或官方 CLI 后重试');
+    if (options.signal?.aborted) throw new AccountTestError(defaultText('diagnostic.test-cancel'), 'cancelled');
+    throw new AccountTestError(defaultText('diagnostic.test-cli'));
   });
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'dragongirl-test-'));
   let rpc;
@@ -175,15 +176,15 @@ async function connect(home, options, callback) {
     });
     rpc = new TestRpc(child);
     options.signal?.addEventListener('abort', abort, { once: true });
-    if (options.signal?.aborted) throw new AccountTestError('测试已取消', 'cancelled');
+    if (options.signal?.aborted) throw new AccountTestError(defaultText('diagnostic.test-cancel'), 'cancelled');
     await rpc.request('initialize', { clientInfo: { name: 'dragongirl_account_tests', title: 'GPT龙娘 · 账号测智', version: '1.2.2' }, capabilities: { experimentalApi: false } });
     rpc.send({ method: 'initialized', params: {} });
     const account = await rpc.request('account/read', { refreshToken: false });
     if (!account.account && account.requiresOpenaiAuth !== false)
-      throw new AccountTestError('此实例尚未登录，请先在对应客户端登录');
+      throw new AccountTestError(defaultText('diagnostic.test-signed-out'));
     return await callback(rpc, cwd);
   } catch (error) {
-    if (options.signal?.aborted) throw new AccountTestError('测试已取消', 'cancelled');
+    if (options.signal?.aborted) throw new AccountTestError(defaultText('diagnostic.test-cancel'), 'cancelled');
     throw accountTestError(error);
   } finally {
     options.signal?.removeEventListener('abort', abort);
@@ -210,7 +211,7 @@ async function modelsFrom(rpc) {
     if (result.nextCursor === cursor) break;
     cursor = result.nextCursor;
   }
-  throw new AccountTestError('模型列表未读取完整，请重试');
+  throw new AccountTestError(defaultText('diagnostic.test-model-list'));
 }
 
 // 模型预检只读取登录和目录，不发送生成请求。
@@ -224,7 +225,7 @@ export async function runAccountTest(home, { prompt, model, effort, format = 'te
     const models = await modelsFrom(rpc);
     const chosen = models.find((m) => m.id === model);
     if (!chosen || (effort && !chosen.efforts.includes(effort)))
-      throw new AccountTestError('该账号不支持所选模型或思考强度，请重新读取模型列表');
+      throw new AccountTestError(defaultText('diagnostic.test-effort'));
     // 已有 MCP 按名称逐项关闭，空对象不能覆盖配置层级合并后的服务器列表。
     const { config = {} } = await rpc.request('config/read', { includeLayers: false });
     const threadConfig = { ...TEST_CONFIG };
@@ -234,7 +235,7 @@ export async function runAccountTest(home, { prompt, model, effort, format = 'te
       baseInstructions: TEST_INSTRUCTIONS, developerInstructions: testRules(format), config: threadConfig,
     });
     if (started.model && started.model !== model)
-      throw new AccountTestError('服务切换了所选模型，本次测试已停止，请重新读取模型列表');
+      throw new AccountTestError(defaultText('diagnostic.test-switched'));
     const instructionCount = started.instructionSources?.length || 0;
     onProgress({ text: '', usage: null, instructionCount });
     const threadId = started.thread.id;
@@ -246,15 +247,15 @@ export async function runAccountTest(home, { prompt, model, effort, format = 'te
     // 提前挂接异常处理，通知可能早于 turn/start 的响应到达。
     void completion.catch(() => {});
     const fail = (error) => { if (!settled) { settled = true; rejectTurn(error); } };
-    const timer = setTimeout(() => fail(new AccountTestError('测试超过十分钟，已停止本次生成')), timeout);
+    const timer = setTimeout(() => fail(new AccountTestError(defaultText('diagnostic.test-duration'))), timeout);
     // 部分输出可保留查看，但失败和取消不会被标记成完整结果。
     const update = () => {
       if ([...messages.values()].reduce((total, item) => total + item.text.length, 0) > MAX_TEST_OUTPUT * 2) {
-        fail(new AccountTestError('回答超过长度限制，已停止本次生成'));
+        fail(new AccountTestError(defaultText('diagnostic.test-length')));
         return;
       }
       output = [...messages.values()].filter((m) => m.phase !== 'commentary').map((m) => m.text).join('\n\n');
-      if (output.length > MAX_TEST_OUTPUT) { fail(new AccountTestError('回答超过长度限制，已停止本次生成')); return; }
+      if (output.length > MAX_TEST_OUTPUT) { fail(new AccountTestError(defaultText('diagnostic.test-length'))); return; }
       if (output && firstTokenMs === null) firstTokenMs = Date.now() - began;
       onProgress({ text: output, usage, firstTokenMs });
     };
@@ -271,7 +272,7 @@ export async function runAccountTest(home, { prompt, model, effort, format = 'te
       if (method === 'item/started' || method === 'item/completed') {
         const item = params.item || {};
         if (!['userMessage', 'agentMessage', 'reasoning'].includes(item.type)) {
-          fail(new AccountTestError('测试调用了工具，已停止生成；请使用直接回答的提示词'));
+          fail(new AccountTestError(defaultText('diagnostic.test-tool')));
           return;
         }
         if (item.type === 'agentMessage') {
@@ -288,19 +289,19 @@ export async function runAccountTest(home, { prompt, model, effort, format = 'te
       if (method === 'turn/completed') {
         const turn = params.turn;
         if (turn?.status !== 'completed') {
-          fail(turn?.status === 'interrupted' ? new AccountTestError('测试已中断', 'cancelled') : accountTestError(turn?.error));
+          fail(turn?.status === 'interrupted' ? new AccountTestError(defaultText('diagnostic.test-interrupted'), 'cancelled') : accountTestError(turn?.error));
           return;
         }
         for (const item of turn.items || [])
           if (item.type === 'agentMessage') messages.set(item.id, { text: item.text || '', phase: item.phase });
         update();
-        if (!output.trim()) { fail(new AccountTestError('模型没有返回可展示的回答')); return; }
+        if (!output.trim()) { fail(new AccountTestError(defaultText('diagnostic.test-empty'))); return; }
         if (!settled) { settled = true; succeeded = true; resolveTurn({ text: output, usage, firstTokenMs, durationMs: Date.now() - began, model, effort, instructionCount }); }
       }
     };
     rpc.on('notification', notification);
     rpc.on('failure', fail);
-    const cancelled = () => fail(new AccountTestError('测试已取消', 'cancelled'));
+    const cancelled = () => fail(new AccountTestError(defaultText('diagnostic.test-cancel'), 'cancelled'));
     let interruption;
     // 取消信号与清理可能同时到达，同一轮只发送一次协议中断。
     const interrupt = () => interruption ||= turnId && !rpc.closed
@@ -313,7 +314,7 @@ export async function runAccountTest(home, { prompt, model, effort, format = 'te
     };
     signal?.addEventListener('abort', cancelled, { once: true });
     try {
-      if (signal?.aborted) throw new AccountTestError('测试已取消', 'cancelled');
+      if (signal?.aborted) throw new AccountTestError(defaultText('diagnostic.test-cancel'), 'cancelled');
       const response = await rpc.request('turn/start', {
         threadId, model, ...(effort ? { effort } : {}), serviceTier: 'default',
         input: [{ type: 'text', text: prompt }],

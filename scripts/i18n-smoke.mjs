@@ -1,0 +1,206 @@
+import { _electron as electron } from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { languageFor, languageOptions } from '../src/core/locales.js';
+import { RELEASE_DATES } from '../src/shared/release-dates.js';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dg-i18n-'));
+const preferences = path.join(directory, 'settings.json');
+const preview = process.env.DRAGONGIRL_CHANGELOG_SCREENSHOT;
+const binary = process.env.DRAGONGIRL_TEST_BINARY;
+const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_MONITOR_TEST: '1',
+  DRAGONGIRL_DATA_DIR: directory, DRAGONGIRL_FIXTURE_HOME: directory };
+delete env.ELECTRON_RUN_AS_NODE;
+const errors = [];
+let application;
+
+// 使用旧版无语言字段的设置启动，桌宠与管理窗口从同一组真实入口读取偏好。
+async function launch() {
+  application = await electron.launch({
+    cwd: root,
+    env,
+    ...(binary ? { executablePath: binary, args: ['--enable-logging=stderr'] }
+      : { args: ['--enable-logging=stderr', root] }),
+  });
+  const capture = (page) => page.on('pageerror', (error) => errors.push(error.message));
+  application.windows().forEach(capture);
+  application.on('window', capture);
+  const page = await application.waitForEvent('window', {
+    predicate: (view) => view.url().endsWith('/dashboard.html'),
+    timeout: 20000,
+  });
+  await page.locator('#app-version').filter({ hasText: 'v1.9.0' }).waitFor();
+  return page;
+}
+
+// 通过真实下拉和保存按钮切换语言，验证偏好已写入且托盘已收到新菜单。
+async function chooseLanguage(page, value) {
+  const { catalog } = languageFor(value);
+  await application.evaluate(() => {
+    const { companion } = globalThis.__dragonGirlApp;
+    const { tray } = companion;
+    if (companion.testTrayMenuLabels) return;
+    companion.testTrayMenuLabels = [];
+    const setContextMenu = tray.setContextMenu.bind(tray);
+    // 记录提交给原生托盘的菜单，仍调用系统接口完成更新。
+    tray.setContextMenu = (menu) => {
+      companion.testTrayMenuLabels = menu.items.map((item) => item.label);
+      setContextMenu(menu);
+    };
+  });
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator('[data-settings-tab="appearance"]').click();
+  await page.locator('[data-select="interface-language"]').click();
+  await page.getByRole('option', { exact: true, name: catalog.name }).click();
+  await page.locator('#save-settings').click();
+  await page.waitForFunction((expected) => document.documentElement.lang === expected, value);
+  await page.waitForFunction(() => !document.getElementById('save-settings').disabled);
+  assert.equal(JSON.parse(await fs.readFile(preferences, 'utf8')).locale, value);
+  const menu = await application.evaluate(() => globalThis.__dragonGirlApp.companion.testTrayMenuLabels ?? []);
+  const menuLabel = catalog.messages['companion.switch-companion'];
+  assert.ok(menu.includes(menuLabel), `保存后托盘菜单应包含「${menuLabel}」，实际项目：${menu.join('、')}`);
+}
+
+// 检查各语言的离线时间轴、新版本、正式链接和窄窗口。
+async function checkChangelog(page, language) {
+  const { catalog } = languageFor(language);
+  await page.locator('[data-tab="changelog"]').click();
+  assert.equal(await page.locator('#title').textContent(), catalog.messages['changelog.title']);
+  assert.equal(await page.locator('.release-entry').count(), RELEASE_DATES.length + 1);
+  assert.equal(await page.locator('.release-current .release-version').textContent(), 'v1.9.0');
+  const previous = page.locator('.release-entry').nth(1);
+  assert.equal(await previous.locator('.release-version').textContent(), 'v1.8.11');
+  assert.equal(await previous.locator('time').getAttribute('datetime'), '2026-12-03T01:36:29Z');
+  assert.equal(await previous.locator('h2').textContent(), catalog.releases['1.8.11'][0]);
+  const link = previous.locator('.release-link');
+  assert.equal(await link.getAttribute('data-release-tag'), 'v1.8.11');
+  assert.equal(await link.getAttribute('aria-label'), catalog.messages['changelog.details'] + ' v1.8.11');
+  assert.equal((await link.textContent()).trim(), '');
+  assert.ok(await link.locator('svg').isVisible());
+  assert.equal(await page.locator('.release-current .release-art').evaluate((art) => getComputedStyle(art, '::before').content), 'none');
+  assert.equal(await page.locator('.release-current .release-link').isVisible(), false);
+  for (const [width, height] of [[1160, 820], [880, 660]]) {
+    // 系统边框占用的宽度因平台而异，等待网页实际获得的内容宽度。
+    const contentWidth = await application.evaluate((_, size) => {
+      const window = globalThis.__dragonGirlApp.dashboard.window;
+      window.setSize(...size);
+      return window.getContentSize()[0];
+    }, [width, height]);
+    await page.waitForFunction((expected) => window.innerWidth === expected, contentWidth);
+    assert.equal(await page.locator('#content-scroll').evaluate((scroll) => scroll.scrollWidth > scroll.clientWidth + 1), false);
+    // 每一段底线都与下一段同色并重叠，避免不同窗口下出现接缝。
+    const continuous = await page.locator('.release-entry').evaluateAll((entries) => entries.slice(1).every((entry, index) => {
+      const previous = entries[index];
+      const previousRail = getComputedStyle(previous, '::before');
+      const rail = getComputedStyle(entry, '::before');
+      const previousEnd = previous.getBoundingClientRect().bottom - parseFloat(previousRail.bottom);
+      const nextStart = entry.getBoundingClientRect().top + parseFloat(rail.top);
+      return previousEnd > nextStart && previousRail.left === rail.left && previousRail.backgroundColor === rail.backgroundColor;
+    }));
+    assert.ok(continuous, `宽度 ${width} 时相邻时间轴底线应保持连续`);
+    const card = await previous.locator('.release-card').boundingBox();
+    const icon = await link.boundingBox();
+    assert.ok(icon.y - card.y < 20 && card.x + card.width - icon.x - icon.width < 20, '发布图标应位于卡片右上角');
+    if (preview && width === 1160) {
+      await page.locator('#toast').waitFor({ state: 'hidden' });
+      await page.screenshot({ path: path.join(preview, 'changelog-' + language + '.png') });
+    }
+  }
+}
+
+// 拦截系统跳转命令，确认从图标按 Enter 会打开该卡片对应的正式版本。
+async function checkReleaseIcon(page) {
+  await application.evaluate(() => {
+    const { dashboard } = globalThis.__dragonGirlApp;
+    const dispatch = dashboard.command.bind(dashboard);
+    // 记录界面提交的版本，不在本机浏览器里打开测试窗口。
+    dashboard.command = (command, value) => {
+      if (command === 'open-release-history') {
+        dashboard.testOpenedRelease = value;
+        return true;
+      }
+      return dispatch(command, value);
+    };
+  });
+  await page.getByRole('button', { name: '查看发布说明 v1.8.11', exact: true }).press('Enter');
+  assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.dashboard.testOpenedRelease), 'v1.8.11');
+}
+
+// 在两种系统动态效果设置下检查首次看到的卡片、日期和节点都直接呈现。
+async function checkStaticTimeline(page) {
+  const expected = { cardOpacity: '1', dateOpacity: '1', animations: 0 };
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion });
+    await page.locator('[data-tab="overview"]').click();
+    await page.locator('[data-tab="changelog"]').click();
+    const states = await page.locator('.release-timeline').evaluate((list) => {
+      // 读取实际计算样式，滚动后立即检查新进入视口的条目。
+      const readEntry = (entry) => ({
+        cardOpacity: getComputedStyle(entry.querySelector('.release-card')).opacity,
+        dateOpacity: getComputedStyle(entry.querySelector('.release-date')).opacity,
+        animations: entry.getAnimations({ subtree: true }).length,
+      });
+      const opening = readEntry(list.firstElementChild);
+      const older = list.children[9];
+      older.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return [opening, readEntry(older)];
+    });
+    assert.deepEqual(states, [expected, expected]);
+  }
+  await page.emulateMedia({ reducedMotion: null });
+}
+
+try {
+  if (preview) await fs.mkdir(preview, { recursive: true });
+  await fs.writeFile(preferences, JSON.stringify({ mode: 'desktop', notifications: false, motion: false }));
+  const page = await launch();
+  assert.deepEqual(await page.locator('.main-nav button').allTextContents().then((names) => names.map((name) => name.trim())),
+    ['账户总览', '用量账本', '账号测智', '陪伴配置', '更新日志', '系统设置']);
+  await checkChangelog(page, 'zh-CN');
+  await checkReleaseIcon(page);
+  await checkStaticTimeline(page);
+  // 用同一套真实表单依次保存六种语言中的每个可选项。
+  const otherLocales = languageOptions().map(({ locale }) => locale).filter((locale) => !['zh-CN', 'en-US'].includes(locale));
+  for (const value of [...otherLocales, 'en-US']) {
+    await chooseLanguage(page, value);
+    const { messages } = languageFor(value).catalog;
+    assert.equal(await page.locator('#toast').textContent(), messages['dashboard.settings-saved']);
+    assert.equal(await page.locator('#bubble-template').inputValue(), messages['bubble.default-template']);
+    await checkChangelog(page, value);
+  }
+  // 确认动态页面、桌面菜单和语录均读取同一语言选择。
+  for (const [view, heading] of [['overview', 'Account Overview'], ['usage', 'Usage Ledger'],
+    ['account-tests', 'Account Tests'], ['dragon-config', 'Companion Setup']]) {
+    await page.locator('[data-tab="' + view + '"]').click();
+    assert.equal(await page.locator('#title').textContent(), heading);
+  }
+  assert.ok(await page.getByRole('button', { name: 'Kanna', exact: true }).isVisible());
+  const menu = await application.evaluate(() => globalThis.__dragonGirlApp.companion.buildMenu().items.map((item) => item.label));
+  assert.ok(menu.includes('Switch companion'));
+  // 未收录的新版本可能没有正文，此时显示可读的发布页提示。
+  await application.evaluate(() => globalThis.__dragonGirlApp.dashboard.updates.update({
+    status: 'available', release: { version: '9.9.9', notes: '', published: '2026-12-08T00:00:00Z' },
+  }));
+  await page.locator('#app-update-button').click();
+  assert.equal(await page.locator('#update-notes').innerText(),
+    languageFor('en-US').catalog.messages['app-updates.see-the-github-release-page-for-details']);
+  await page.locator('#update-close').click();
+  await application.evaluate(() => globalThis.__dragonGirlApp.companion.speak());
+  const bubble = application.windows().find((view) => view.url().endsWith('/bubble.html'));
+  await bubble.waitForFunction(() => document.documentElement.lang === 'en-US');
+  assert.match(await bubble.locator('#message').textContent(), /You make the wishes/);
+  await application.close();
+  const reopened = await launch();
+  assert.equal(await reopened.locator('html').getAttribute('lang'), 'en-US');
+  await chooseLanguage(reopened, 'zh-CN');
+  assert.equal(JSON.parse(await fs.readFile(preferences, 'utf8')).motion, false);
+  assert.deepEqual(errors, []);
+  console.log('时间轴静态显示、发布链接、六种语言的离线历史与切换均通过。');
+} finally {
+  await application?.close().catch(() => {});
+  await fs.rm(directory, { recursive: true, force: true });
+}

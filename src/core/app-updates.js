@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { EventEmitter } from 'node:events';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -6,11 +7,9 @@ import path from 'node:path';
 import { Transform, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileDigest } from './file-digest.js';
+import { RELEASE_API, RELEASES_URL as releases, STABLE_VERSION as stableVersion, compareVersions } from '../shared/releases.js';
 
-const repository = 'InhamiRei/Codex-DragonGirl';
-const releases = `https://github.com/${repository}/releases`;
-const latestApi = `https://api.github.com/repos/${repository}/releases/latest`;
-const stableVersion = /^v?(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
+const latestApi = `${RELEASE_API}/latest`;
 // 后台检查、打开窗口时刷新和网络失败重试采用各自的间隔，限流时延长等待。
 const backgroundInterval = 6 * 60 * 60 * 1000;
 const foregroundInterval = 15 * 60 * 1000;
@@ -19,21 +18,10 @@ const rateLimitInterval = 60 * 60 * 1000;
 const downloadHosts = new Set(['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com', 'github-releases.githubusercontent.com']);
 const cacheName = /^Codex-DragonGirl-(\d+\.\d+\.\d+)-(?:macOS-arm64\.dmg|Windows-x64(?:-Setup\.exe|\.zip))(?:\.[a-f\d-]{36}\.part)?$/;
 
-// 正式版逐段比较，避免把 1.10 当成比 1.9 更早的版本。
-function newerVersion(tag, current) {
-  const latest = stableVersion.exec(tag), local = stableVersion.exec(current);
-  if (!latest || !local) return false;
-  for (let i = 1; i <= 3; i++) {
-    const difference = Number(latest[i]) - Number(local[i]);
-    if (difference) return difference > 0;
-  }
-  return false;
-}
-
 // 只接受本仓库当前标签下、与运行架构精确匹配且具有 GitHub 摘要的正式附件。
 export function selectUpdate(data, current, platform, arch) {
   const tag = data?.tag_name;
-  if (typeof tag !== 'string' || data.draft || data.prerelease || !newerVersion(tag, current)) return null;
+  if (typeof tag !== 'string' || data.draft || data.prerelease || compareVersions(tag, current) <= 0) return null;
   const version = tag.replace(/^v/, '');
   const release = { version, page: `${releases}/tag/${tag}`, notes: String(data.body || '').slice(0, 24000),
     published: data.published_at || '', asset: null };
@@ -115,7 +103,7 @@ export class AppUpdates extends EventEmitter {
     this.pending = Promise.resolve().then(task).catch((error) => {
       const networkError = /^(?:fetch failed|failed to fetch|net::|networkerror|the operation (?:was aborted|timed out))/i.test(error.message);
       if (!this.lifetime.signal.aborted) this.update({ status: retryStatus, error: networkError
-        ? '连接 GitHub 失败，请检查网络后重试。' : error.message });
+        ? t('app-updates.couldn-t-connect-to-github-check-your') : error.message });
     }).finally(() => { this.pending = null; });
     return this.pending;
   }
@@ -133,12 +121,12 @@ export class AppUpdates extends EventEmitter {
         signal: AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(15000)]) });
       if (response.status === 403 || response.status === 429) {
         this.scheduleCheck(rateLimitInterval);
-        throw new Error('GitHub 暂时限制了检查频率，请稍后重试。');
+        throw new Error(t('app-updates.github-rate-limited-the-update-check-try'));
       }
-      if (!response.ok) throw new Error(`获取版本失败（HTTP ${response.status}），请稍后重试。`);
+      if (!response.ok) throw new Error(t('app-updates.couldn-t-fetch-the-version-http-try', { 0: response.status }));
       const data = await response.json();
       if (typeof data?.tag_name !== 'string' || !stableVersion.test(data.tag_name) || data.draft || data.prerelease)
-        throw new Error('最新正式版的发布信息不完整，请稍后重试。');
+        throw new Error(t('app-updates.the-latest-release-information-is-incomplete-try'));
       const release = selectUpdate(data, this.current, this.platform, this.arch);
       // 通过版本和摘要识别同一个已下载附件，新版本或重新上传的文件必须重新下载。
       const sameFile = downloaded && release?.asset && release.asset.url === previous.release?.asset?.url
@@ -165,16 +153,16 @@ export class AppUpdates extends EventEmitter {
     let url = new URL(asset.url);
     for (let count = 0; count < 6; count++) {
       if (url.protocol !== 'https:' || url.port || url.username || url.password || !downloadHosts.has(url.hostname))
-        throw new Error('安装包跳转地址无效，请打开发布页查看。');
+        throw new Error(t('app-updates.the-installer-redirect-is-invalid-open-the'));
       const response = await this.fetch(url.href, { redirect: 'manual', credentials: 'omit', signal });
       if (response.ok && response.body) return response;
       const location = response.headers.get('location');
       await response.body?.cancel();
       if (response.status < 300 || response.status >= 400 || !location)
-        throw new Error(`下载失败（HTTP ${response.status}），请重试。`);
+        throw new Error(t('app-updates.download-failed-http-try-again', { 0: response.status }));
       url = new URL(location, url);
     }
-    throw new Error('安装包跳转次数过多，请打开发布页查看。');
+    throw new Error(t('app-updates.too-many-installer-redirects-open-the-release'));
   }
 
   // 流式写临时文件，只有长度与 SHA-256 同时匹配才原子替换为可打开的安装包。
@@ -199,7 +187,7 @@ export class AppUpdates extends EventEmitter {
           const meter = new Transform({ transform: (chunk, _encoding, done) => {
             idleTimer.refresh();
             received += chunk.length;
-            if (received > asset.size) return done(new Error('安装包长度与发布记录不符，请重新下载。'));
+            if (received > asset.size) return done(new Error(t('app-updates.installer-size-differs-from-the-release-record')));
             hash.update(chunk);
             const percent = Math.floor(received / asset.size * 100);
             const now = Date.now();
@@ -212,7 +200,7 @@ export class AppUpdates extends EventEmitter {
           } });
           await pipeline(Readable.fromWeb(response.body), meter, createWriteStream(temporary, { flags: 'wx', mode: 0o600 }), { signal });
           if (received !== asset.size || hash.digest('hex') !== asset.digest)
-            throw new Error('安装包校验失败，请重新下载。');
+            throw new Error(t('app-updates.installer-verification-failed-download-it-again'));
           await this.markDownload?.(temporary, asset.url);
           await fs.rename(temporary, file);
         } catch (error) {
@@ -235,7 +223,7 @@ export class AppUpdates extends EventEmitter {
       this.update({ status: 'opening', error: '' });
       const file = path.join(this.directory, asset.name);
       if (!await matchesAsset(file, asset, this.lifetime.signal)) {
-        this.update({ status: 'available', percent: 0, error: '安装包已移动或内容有变化，请重新下载。' });
+        this.update({ status: 'available', percent: 0, error: t('app-updates.the-installer-was-moved-or-changed-download') });
         return;
       }
       if (this.lifetime.signal.aborted) return;

@@ -1,3 +1,4 @@
+import { localizedFields } from './i18n.js';
 export const DEFAULT_DRAGON_EYE_COLOR = '#a78ade';
 const DRAGON_GEAR_DIR = 'assets/characters/dragon-gear/';
 const OUTFIT_DIR = DRAGON_GEAR_DIR + 'outfits/';
@@ -18,16 +19,16 @@ export const DRAGON_BODICE_RECT = Object.freeze([380, 965, 602, 217]);
 
 // 散发使用已验收的原生合成图，避免不同渲染后端缩放后发时改变固定部件像素。
 export const DRAGON_HAIRSTYLES = Object.freeze([
-  { id: 'loose', name: '散发', image: DRAGON_PORTRAIT + '.png', artwork: DRAGON_PORTRAIT + '-loose.png', layered: false },
-  { id: 'ponytail', name: '单马尾', mirrorRear: true },
-  { id: 'twin-tails', name: '双马尾' },
-  { id: 'side-braid', name: '侧麻花辫' },
-  { id: 'double-buns', name: '双丸子头' },
-  { id: 'straight-bangs', name: '齐刘海', layered: false, shortForelock: true },
+  { id: 'loose', name: 'dragon-gear.loose-hair', image: DRAGON_PORTRAIT + '.png', artwork: DRAGON_PORTRAIT + '-loose.png', layered: false },
+  { id: 'ponytail', name: 'dragon-gear.ponytail', mirrorRear: true },
+  { id: 'twin-tails', name: 'dragon-gear.twin-tails' },
+  { id: 'side-braid', name: 'dragon-gear.side-braid' },
+  { id: 'double-buns', name: 'dragon-gear.double-buns' },
+  { id: 'straight-bangs', name: 'dragon-gear.straight-bangs', layered: false, shortForelock: true },
 ].map(({
   id, name, image = DRAGON_PORTRAIT + '-' + id + '.png', artwork = image,
   layered = true, mirrorRear = false, shortForelock = false,
-}) => Object.freeze({
+}) => Object.freeze(localizedFields({
   id,
   name,
   icon: DRAGON_GEAR_DIR + 'hair-' + id + '.webp',
@@ -38,19 +39,19 @@ export const DRAGON_HAIRSTYLES = Object.freeze([
   shortForelock,
   temple: OUTFIT_DIR + 'temple-' + (layered ? 'shared' : id) + '.webp',
   bodice: OUTFIT_DIR + 'bodice-' + (layered ? 'shared' : id) + '.webp',
-})));
+}, 'name'))));
 
 // 每套衣帽使用原画坐标的透明图层，保留所选发型和瞳色。
 const seasonalOutfits = [
-  { id: 'pumpkin-witch', name: '南瓜小魔女', replacesHairpin: true },
-  { id: 'crimson-count', name: '绯月小伯爵', replacesHairpin: true },
-  { id: 'mint-ghost', name: '薄荷小幽灵' },
-  { id: 'pine-plaid', name: '松绿格纹', replacesHairpin: true, replacesBodice: true, hat: 'closed-cap' },
-  { id: 'midnight-duffle', name: '暮蓝木扣', replacesHairpin: true, replacesBodice: true, hat: 'closed-cap' },
-  { id: 'gingerbread-baker', name: '姜饼工坊', replacesHairpin: true, replacesBodice: true },
-  { id: 'milk-lamb', name: '奶白绵羊', replacesHairpin: true, replacesBodice: true, hat: 'sheep-hat' },
-  { id: 'berry-lamb', name: '红夹克绵羊', replacesHairpin: true, replacesBodice: true, hat: 'sheep-hat' },
-  { id: 'plump-fish', name: '大肥鱼', replacesHairpin: true, replacesBodice: true, hat: 'fish-hood' },
+  { id: 'pumpkin-witch', name: 'dragon-gear.little-pumpkin-witch', replacesHairpin: true },
+  { id: 'crimson-count', name: 'dragon-gear.crimson-moon-count', replacesHairpin: true },
+  { id: 'mint-ghost', name: 'dragon-gear.little-mint-ghost' },
+  { id: 'pine-plaid', name: 'dragon-gear.pine-green-plaid', replacesHairpin: true, replacesBodice: true, hat: 'closed-cap' },
+  { id: 'midnight-duffle', name: 'dragon-gear.midnight-duffle', replacesHairpin: true, replacesBodice: true, hat: 'closed-cap' },
+  { id: 'gingerbread-baker', name: 'dragon-gear.gingerbread-bakery', replacesHairpin: true, replacesBodice: true },
+  { id: 'milk-lamb', name: 'dragon-gear.creamy-lamb', replacesHairpin: true, replacesBodice: true, hat: 'sheep-hat' },
+  { id: 'berry-lamb', name: 'dragon-gear.red-jacket-lamb', replacesHairpin: true, replacesBodice: true, hat: 'sheep-hat' },
+  { id: 'plump-fish', name: 'dragon-gear.plump-fish', replacesHairpin: true, replacesBodice: true, hat: 'fish-hood' },
 ].map((outfit) => ({
   ...outfit,
   icon: DRAGON_GEAR_DIR + 'clothes-' + outfit.id + '.webp',
@@ -58,22 +59,26 @@ const seasonalOutfits = [
   shortHem: OUTFIT_DIR + outfit.id + '-short.webp',
 }));
 export const DRAGON_OUTFITS = Object.freeze([
-  { id: 'white', name: 'GPT白衣', icon: DRAGON_GEAR_DIR + 'clothes.webp' },
+  { id: 'white', name: 'dragon-gear.gpt-white-outfit', icon: DRAGON_GEAR_DIR + 'clothes.webp' },
   ...seasonalOutfits,
-].map(Object.freeze));
+].map((outfit) => Object.freeze(localizedFields(outfit, 'name'))));
 
 // 按左列到右列的顺序列出装备，发型、服饰与瞳孔各自保存。
 export const DRAGON_GEAR = Object.freeze([
-  { id: 'horns', label: '龙角', choices: [
-    { id: 'show', name: 'GPT龙角', icon: DRAGON_GEAR_DIR + 'horns.webp' },
+  { id: 'horns', label: 'companion-config.horns', choices: [
+    { id: 'show', name: 'dragon-gear.gpt-dragon-horns', icon: DRAGON_GEAR_DIR + 'horns.webp' },
   ] },
-  { id: 'eyes', label: '瞳孔', setting: 'dragonEyeId', choices: [
-    { id: 'purple', name: 'GPT紫瞳', icon: EYE_ICON },
-    { id: 'custom', name: '自选瞳色', icon: EYE_ICON },
+  { id: 'eyes', label: 'companion-config.eyes', setting: 'dragonEyeId', choices: [
+    { id: 'purple', name: 'dragon-gear.gpt-purple-eyes', icon: EYE_ICON },
+    { id: 'custom', name: 'dragon-gear.custom-eye-color', icon: EYE_ICON },
   ] },
-  { id: 'hair', label: '发型', setting: 'dragonHairstyleId', choices: DRAGON_HAIRSTYLES },
-  { id: 'clothes', label: '服饰', setting: 'dragonOutfitId', choices: DRAGON_OUTFITS },
-].map((slot) => Object.freeze({ ...slot, choices: Object.freeze(slot.choices.map(Object.freeze)) })));
+  { id: 'hair', label: 'companion-config.hairstyle', setting: 'dragonHairstyleId', choices: DRAGON_HAIRSTYLES },
+  { id: 'clothes', label: 'companion-config.outfit', setting: 'dragonOutfitId', choices: DRAGON_OUTFITS },
+].map((slot) => Object.freeze(localizedFields({
+  ...slot,
+  choices: Object.freeze(slot.choices.map((choice) => Object.isFrozen(choice)
+    ? choice : Object.freeze(localizedFields(choice, 'name')))),
+}, 'label'))));
 
 // 缺少设置或导入无效编号时使用原版散发。
 export function dragonHairstyle(id) {

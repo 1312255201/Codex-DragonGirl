@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -6,7 +7,7 @@ import { isCustomAudioId } from '../shared/audio-library.js';
 // 主进程独立核验裁剪器提交的标准 PCM 头和实际帧数，时长由音频字节计算。
 function readClipHeader(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < 44)
-    throw new Error('片段没有有效的 WAV 音频数据。');
+    throw new Error(t('audio.invalid-wav'));
   const wav = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const channels = wav.readUInt16LE(22), rate = wav.readUInt32LE(24);
   const frameBytes = channels * 2, size = wav.readUInt32LE(40);
@@ -16,14 +17,14 @@ function readClipHeader(bytes) {
       wav.readUInt32LE(28) !== rate * frameBytes || wav.readUInt16LE(32) !== frameBytes ||
       wav.readUInt16LE(34) !== 16 || wav.toString('latin1', 36, 40) !== 'data' ||
       size % frameBytes !== 0)
-    throw new Error('片段不是有效的 PCM WAV 音频。');
+    throw new Error(t('audio.invalid-pcm'));
   return { bytes: size + 44, duration: size / (rate * frameBytes) };
 }
 
 // 名称仅用作界面文本，允许同名片段和中文名称。
 function clipLabel(value) {
   const label = typeof value === 'string' ? value.trim() : '';
-  if (!label || label.length > 80) throw new Error('请输入 1–80 个字符的音效名称。');
+  if (!label || label.length > 80) throw new Error(t('audio.name-length'));
   return label;
 }
 
@@ -40,11 +41,11 @@ export async function importAudioClip(directory, { label, chunks }) {
       for await (const chunk of chunks) {
         header ??= readClipHeader(chunk);
         if (!(chunk instanceof Uint8Array) || !chunk.byteLength || written + chunk.byteLength > header.bytes)
-          throw new Error('音效数据与 WAV 长度不符。');
+          throw new Error(t('audio.wav-length'));
         await file.writeFile(chunk);
         written += chunk.byteLength;
       }
-      if (written !== header?.bytes) throw new Error('音效数据尚未完整接收。');
+      if (written !== header?.bytes) throw new Error(t('audio.incomplete'));
       await file.sync();
     } finally {
       await file.close();
@@ -120,7 +121,7 @@ export async function listAudioClips(directory) {
         if (!['EACCES', 'EPERM', 'ENOTDIR'].includes(error.code)) throw error;
       }
       return {
-        id, label: typeof info.label === 'string' && info.label.trim() ? info.label : `导入片段 · ${id.slice(-6)}`,
+        id, label: typeof info.label === 'string' && info.label.trim() ? info.label : t('audio.imported-name', { id: id.slice(-6) }),
         duration: Number.isFinite(info.duration) ? info.duration : null,
         createdAt: Number.isFinite(info.createdAt) ? info.createdAt : 0,
         available,
@@ -134,7 +135,7 @@ export async function listAudioClips(directory) {
 // 重命名只原子替换这一段的说明文件，已有的分配和音频字节保持可用。
 export async function renameAudioClip(directory, id, value) {
   const label = clipLabel(value);
-  if (!await resolveClipFolder(directory, id)) throw new Error('找不到要重命名的音效。');
+  if (!await resolveClipFolder(directory, id)) throw new Error(t('dashboard.sound-clip-not-found'));
   const target = path.join(directory, id, 'info.json');
   const info = await readClipInfo(directory, id);
   const pending = target + '.' + randomUUID();

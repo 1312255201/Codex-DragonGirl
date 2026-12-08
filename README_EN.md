@@ -1,0 +1,217 @@
+# GPT DragonGirl (DragonGirl Desktop Companion)
+
+[简体中文](README.md) · English
+
+![DragonGirl, Maro, Kokkoro, and Kanna](assets/readme/banner.png?v=bae21e661c73)
+
+<p align="center">
+  <a href="https://github.com/InhamiRei/Codex-DragonGirl/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/InhamiRei/Codex-DragonGirl?label=Release&color=8b72d9" /></a>
+  <img alt="Windows 10 / 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-587bd8" />
+  <img alt="macOS 15+ Apple Silicon" src="https://img.shields.io/badge/macOS-15%2B%20Apple%20Silicon-8272b8" />
+  <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86--64-617d71" />
+  <img alt="Author Hey、小怪兽" src="https://img.shields.io/badge/作者-Hey、小怪兽-b994e3" />
+</p>
+
+DragonGirl is a desktop companion and a **dashboard for Codex quotas and local usage**. Leave her on the desktop or have her follow your Codex window. Click her to see your quota, or open the usage ledger from the system tray or menu bar.
+
+**Created by Hey、小怪兽**
+
+[Download the latest release](https://github.com/InhamiRei/Codex-DragonGirl/releases/latest) · [Release history](https://github.com/InhamiRei/Codex-DragonGirl/releases) · [Report an issue](https://github.com/InhamiRei/Codex-DragonGirl/issues)
+
+## Features
+
+- **Desktop companion.** Drag, snap, resize, or flip the character. Transparent areas let clicks pass through. Import a custom character image or tap the built-in companions to interact.
+- **Four companions.** Choose DragonGirl, Maro, Kokkoro, or Kanna. Start in **Companion Setup**, choose **Switch companion** from the context menu or tray, or select a built-in companion in **System Settings**. DragonGirl's hair ornament opens the same menu. The app remembers your choice through upgrades.
+- **Appearance and outfits.** DragonGirl's six hairstyles work with the GPT white outfit, Halloween and Christmas costumes, Year of the Sheep outfits, and the Plump Fish costume. Hairstyles, outfits, and eye colors save independently and sync to the desktop. The fish hood and the two sheep hats show both horns. The Pine Green Plaid and Midnight Duffle hoods tuck them in. Kokkoro's original accessories can be expanded in Companion Setup.
+- **Maro.** Maro blinks, follows the pointer, smiles with closed eyes on clicks and task completion, and wears a bandage on task failure. Her five-second hair-brushing animation uses 30 transparent frames at 1254 × 1254. Preview it from **Actions → Brush hair**. The original outfit, caramel cardigan, and red bean bun hoodie follow every expression and animation.
+- **Kokkoro.** Her transparent portrait sways gently and leans after her gaze follows the pointer. She smiles and nods when the main task finishes and opens her eyes wide if it fails. Both expressions are available in the **Actions** menu.
+- **Kanna.** Her tilted portrait follows the pointer with her eyes and body. Her blue eyes brighten on a tap or main-task completion, and tears appear when it fails. Companion Setup shows her horns, eyes, and hair beads. She has her original outfit, school uniform, sports uniform, and festival hydrangea yukata. All outfits share the original linework and expressions.
+- **Auto-facing, gaze, and blinking.** The companion faces inward after a drag or as the followed window moves across the screen. The mirror transition takes about 0.3 seconds. Adjust **Auto-facing**, **Eye tracking**, **Natural blinking**, and **Motion feedback** separately in **System Settings → Appearance**. Manual flip is available. Built-in companions pause blinking while hidden or dragged, and respect the system's reduced-motion preference.
+- **Completion and failure expressions.** Tapping DragonGirl or finishing a main task adds soft stars to her purple irises and a small bounce for about two seconds. A failed main task makes her lower her eyelids and shed a tear before recovering in about six seconds. Canceling a task, a failed subagent, or a quota query error does not trigger the sad expression. **Animated expressions** controls these reactions.
+- **Action previews and Prayer Coding.** Preview heart eyes, spiral eyes, omurice, glowing, crying, praying, or a stunned expression from **Actions**. Maro can preview completion, failure, and hair brushing. Action previews use **Animated expressions**, and hair brushing also uses **Motion feedback**. Choose **Prayer coding** from DragonGirl's menu to see a prayer build in the bubble and a ripple travel across the current Codex window. Click the companion or bubble to stop reading.
+- **Window following.** DragonGirl tracks the current Codex window's position and stacking order. You can enable a companion per running instance. She stays visible where the window is exposed and hides when it is minimized. File dialogs on macOS and modal dialogs that block their parent on Windows temporarily hide the companion and bubble. Follow positions save per account. **Return to lower-right corner** resets the current account's follow position, while standalone desktop mode remembers its own position.
+- **Quota bubble.** A ten-segment battery shows the remaining quota and reset time, with today's Tokens below. When a weekly quota is exhausted, the 5-hour window in the same bucket shows 0% until the weekly limit resets. Pro accounts that report only a weekly quota can show an optional **Unlimited** 5-hour row whose progress follows the weekly quota. Reset times use the reporting time zone, and background updates preserve the reading position.
+- **Dialogue and sounds.** Tap once for usage, again for dialogue, and a third time to close. You can also click the open bubble for the last two steps. DragonGirl has 50 everyday lines, and Maro, Kokkoro, and Kanna each have 24. Each companion has 10 additional task lines. Assign sounds and volume per event, set quiet hours, or add your own audio clips.
+- **Accounts, local ledger, and tests.** Discover default and Cockpit instance folders or add a folder manually. Shared-account quotas are marked. The ledger includes date, instance, model, and source filters, a model breakdown, a yearly heatmap, session details, and CSV or JSON export. Account tests compare the same prompt across accounts and support shared models, reasoning effort, concurrency, cancellation, previews, and local history.
+- **Task and budget alerts.** Task notifications read session logs independently of the ledger. The default check interval is 2 seconds, adjustable from 2–60 seconds in **System Settings → Sound**. Optional subagent completion alerts are shown individually and give main tasks priority. Low quota, token budget, and estimated-cost alerts are also available.
+- **Local data.** Settings and statistics stay on this device. You can import or export settings, back up the ledger, and rebuild the index.
+
+## Download and install
+
+Open [Releases](https://github.com/InhamiRei/Codex-DragonGirl/releases/latest), expand **Assets**, and pick the file for your system. The release apps include their runtime.
+
+| System | File | Installation |
+| --- | --- | --- |
+| Windows 10 / 11, Intel or AMD 64-bit | `Codex-DragonGirl-<version>-Windows-x64-Setup.exe` | Run the per-user installer. Future updates can restart the app to install. |
+| Windows portable, same architecture | `Codex-DragonGirl-<version>-Windows-x64.zip` | Extract the whole folder and open `DragonGirl.exe`. |
+| macOS 15+, Apple Silicon | `Codex-DragonGirl-<version>-macOS-arm64.dmg` | Drag **Codex 龙娘.app** to Applications. |
+| macOS ZIP, same architecture | `Codex-DragonGirl-<version>-macOS-arm64.zip` | Extract the app, then open it or move it to Applications. |
+| Linux, Intel or AMD 64-bit, X11 or XWayland | `Codex-DragonGirl-<version>-Linux-x64.deb` | Use `apt` on Ubuntu or Debian. |
+| Linux portable, same architecture | `Codex-DragonGirl-<version>-Linux-x64.AppImage` | Mark it executable and open it. |
+
+Keep the full portable Windows folder so its runtime files stay beside the executable. Packages currently target Windows x64, Linux x64, and Apple Silicon macOS. The release uses ad-hoc signing on macOS and has no Apple Developer ID notarization. Download from the project's Releases page and check SHA-256. On first launch, macOS may ask you to allow the app in **System Settings → Privacy & Security**.
+
+### Linux command-line installation
+
+Run one of these from the download directory. Substitute the version you downloaded.
+
+```sh
+# Ubuntu / Debian
+sudo apt install ./Codex-DragonGirl-1.8.10-Linux-x64.deb
+
+# Portable AppImage
+chmod +x ./Codex-DragonGirl-1.8.10-Linux-x64.AppImage
+./Codex-DragonGirl-1.8.10-Linux-x64.AppImage
+```
+
+Linux supports standalone desktop mode, character interactions, quota bubbles, local usage, and task alerts. Quota checks use an installed Codex CLI that is already signed in. On Wayland, run the app through XWayland. Window following is available on Windows and macOS. Tray availability depends on your desktop environment, and launching the app again opens the existing manager.
+
+### Updating
+
+In-app updates are available from **v1.7.0**. The app checks GitHub at launch, every six hours while running, and when you open the manager if the last check is over 15 minutes old. A temporary network error triggers a retry after about five minutes. Choose **Update** beside the version number to read the notes and download. The app verifies SHA-256 after download, even if the manager is closed.
+
+- **macOS.** When the download finishes, choose **Open installer**, quit DragonGirl, and replace the app in Applications.
+- **Windows installer.** Choose **Restart and update**. The app saves its data, exits, and reopens when installation finishes.
+- **Windows portable.** Choose **Download installer** to switch to the installed version, or get the ZIP from the GitHub release page to keep a portable copy.
+- **Linux.** Open the release page, quit DragonGirl, and install the new Debian package or replace the AppImage.
+
+If you are on v1.6.7 or older, first install v1.7.0 manually. Upgrades reuse the settings and ledger in your user data folder.
+
+## First use
+
+1. Install and sign in to **Codex**. DragonGirl reads existing local instances. If Windows cannot find the bundled CLI, install the official Codex CLI and restart DragonGirl.
+2. Open DragonGirl. The manager lists detected accounts and folders. The first ledger scan can take a few minutes. Quota retrieval runs separately.
+3. In **System Settings → Appearance**, choose a window-following or standalone desktop mode. Right-click the character to reset its position, resize it, or open the manager.
+4. In **System Settings → Sound**, choose sounds for press, release, and alerts. To import a clip, open **Sound library → Import sound**, select a region on the waveform or enter start and end times, preview it, and save.
+5. Tap the character to cycle between usage, dialogue, and closing the bubble. Click the tray or menu-bar icon for Account Overview, Usage Ledger, and System Settings.
+
+Show or hide DragonGirl with `⌘⌥⇧D` on macOS or `Ctrl+Alt+Shift+D` on Windows. The context menu offers the same control.
+
+### Automatic startup
+
+Open **System Settings → Appearance → Startup mode**. New installations start manually by default. Upgrades keep the existing choice.
+
+| Mode | Behavior |
+| --- | --- |
+| Start manually | Open DragonGirl when needed. The manager opens with it. |
+| Start at login | DragonGirl opens quietly at desktop login. Open the manager from the tray or menu bar. |
+| Start with Codex | A helper waits for Codex after login. In follow mode, an automatically started DragonGirl saves and exits when all Codex or ChatGPT hosts quit. |
+
+Minimizing a followed window hides the character until the window is restored. Quitting DragonGirl pauses automatic relaunch for the current batch of Codex instances. Opening it manually resumes use immediately. Opening the manager manually or using standalone desktop mode lets you continue using the ledger after the host closes.
+
+Windows and macOS include the helper. Save **Start manually** to remove the login item before uninstalling. After updating or moving the app, open it once to refresh the startup path. Keep the app in Applications on macOS and the complete extracted folder on Windows.
+
+Linux uses a per-user XDG autostart entry. **Start with Codex** waits for the same user to start Codex CLI or the official ChatGPT desktop app. Open a moved AppImage once to update its login entry. If the helper shows as disconnected, save **Start manually** and re-enable automatic startup. Check that your system allows DragonGirl to start at login.
+
+On Windows, following targets Codex and ChatGPT desktop windows run by the same system user. If the app cannot see a protected window or a process run by another user, use standalone desktop mode and add the data folder manually. WSL accounts and Linux windows use their own environments.
+
+### Account tests
+
+A test consumes the selected accounts' real quota. It launches new sessions in an empty working directory with restricted tools. Compare responses yourself with the pelican animation or a custom prompt. For an HTML preview, ask for a self-contained page with inline assets.
+
+New tests default to GPT-6 Astra, medium reasoning effort, and one concurrent run. History shows ten runs per page, with preview, status, duration, and token counts for each account. Choose **View** for details. Some CLI versions load global instructions from each account directory. The app records the instruction count locally, and those differences can affect comparisons.
+
+<details>
+<summary>How usage is counted and stored</summary>
+
+### Usage accounting
+
+- **Account quotas** come from the official account interface and preserve the returned buckets, window lengths, reset times, and reset credits. Unknown, offline, stale, and actual zero values are shown separately.
+- **Local usage** comes from logs and Zstandard archives in `sessions/` and `archived_sessions/`. Request records and changes in legacy totals are supported. Cached and reasoning tokens are not counted twice.
+- **Estimated API costs** use rates for the date of usage. The official bill determines actual charges. The ledger lists unpriced usage with model, reason, date, and token count. Add prices in System Settings when you have applicable rates.
+- **Task alerts** come from observed log events. A manual refresh waits for account queries and incremental indexing. Folders sharing an account do not add independent quota.
+
+### User data folders
+
+| System | Location |
+| --- | --- |
+| Windows | `%APPDATA%\Codex DragonGirl\${tick} |
+| macOS | `~/Library/Application Support/Codex DragonGirl/` |
+| Linux | `~/.config/Codex DragonGirl/`, or the corresponding `XDG_CONFIG_HOME` directory |
+
+The folder holds `preferences.json`, `settings.json`, `usage.sqlite`, quota snapshots, and local character and sound files. Imported WAV clips and names live in `sound-library/`. Copy that folder with `settings.json` to migrate clips and event assignments. The index stores statistical fields. It excludes conversation text, answers, and tool output. Releases contain no personal account, conversation, or database files.
+
+DragonGirl leaves original session logs intact. The official CLI can refresh its own login cache. Keep your user data folder through upgrades. Deleting it clears DragonGirl's settings and ledger.
+
+</details>
+
+## Development and builds
+
+Use Node.js 24 or newer. Windows native components use the system .NET Framework compiler. macOS native components require the Xcode Command Line Tools.
+
+```sh
+npm ci
+# Windows and macOS only
+npm run build:native
+npm start
+
+# General checks
+node scripts/fetch-reference-audio.mjs
+npm run check
+npm test
+npm run verify:project
+```
+
+Run desktop verification in a real desktop session. Tests use their own app and data folders. The sound tests use a cached copy of the original audio. Builds are written to `output/`, and test reports are under `.artifacts/`.
+
+```sh
+# Windows x64, on Windows or GitHub Actions
+npm run test:windows
+npm run package:win
+npm run verify:windows
+
+# Linux x86-64, X11 desktop with xdotool and xprop
+npm run test:linux
+npm run package:linux
+npm run verify:linux
+
+# Apple Silicon macOS
+npm run test:desktop
+npm run test:app
+npm run test:startup
+npm run test:position
+npm run test:follow
+npm run test:bubble
+npm run test:eyes
+npm run test:blink
+npm run test:expression
+npm run test:menu
+npm run test:performance
+npm run test:sad
+npm run test:characters
+npm run test:kanna
+npm run test:dragon-config
+npm run test:accounts
+npm run package:mac
+npm run verify:package
+```
+
+Kanna's expression and gaze overview is in `.artifacts/kanna/expressions.png`. The transparent originals and linework report are in the adjacent `linework/` folder. The full project audit covers syntax, unit tests, and desktop behavior. Find the report and logs in `.artifacts/project-audit/`.
+
+For a release, synchronize the app and lockfile with `npm version <version> --no-git-tag-version`. Run the three-platform release workflow in GitHub Actions or push a `codex/release-v*` packaging branch. It builds Windows x64, Linux x64, and Apple Silicon macOS from the same commit. Use the six verified installers and archives from the **Release** artifact in a draft release. A maintainer publishes it with the `v<version>` tag. Platform artifacts include the build manifests and verification reports.
+
+## Assets and credits
+
+The original sounds come from [DeepSeek Balance Whale Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) at commit `5247dd6813d6e4430728f39ccc63d43cda046022`. The app includes nine sounds for offline playback.
+
+| Original file | Display name | Group |
+| --- | --- | --- |
+| Ya1.mp3 | Rubber duck · Press | Rubber duck |
+| Ya2.mp3 | Rubber duck · Release | Rubber duck |
+| D1.mp3 | Sound 1 · Press | Sound 1 |
+| D2.mp3 | Sound 1 · Release | Sound 1 |
+| minecraft-exp-orb.wav | Experience orb | Alert |
+| task-end-a.wav | Task finish sound | Alert |
+| cost-default.wav | Usage alert | Alert |
+| ask-default.wav | Question alert | Alert |
+| approve-default.wav | Approval alert | Alert |
+
+The [sound catalog](src/shared/audio-library.js) and [audio source records](assets/audio/original-audio-sources.json) list the source URLs, sizes, and SHA-256 hashes. Packaging verifies each file. The upstream project's [provenance notice](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget/blob/5247dd6813d6e4430728f39ccc63d43cda046022/PROVENANCE.md) explains that its MIT code license does not cover the audio and that no sublicense is granted. DragonGirl retains the attribution, with audio rights and permitted uses governed by the upstream notice and each rights holder.
+
+Playback keeps the original speed and full recording. Only the chosen volume changes. The app uses the verified local copy first and falls back to the bundled copy. **Repair built-in sounds** checks both before downloading from the recorded sources.
+
+## Interface languages
+
+In **System Settings → Appearance**, select **Interface language** and save. The interface, Changelog, companion menus, and bubbles support Simplified Chinese, English, Traditional Chinese for Hong Kong and Taiwan, Japanese, and Korean.
+
+Each JSON file in `locales/` provides one language. Use its standard language tag as the filename, such as `ja-JP.json`. Set the display `name` and translate `messages`, `releases`, and `dialogues`. Keep keys and placeholders such as `{name}`. The new language appears after restarting the app. Missing entries fall back to Simplified Chinese.

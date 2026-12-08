@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 let opened = null;
 let sequence = 0;
 const controls = new WeakMap();
@@ -32,7 +33,7 @@ export class SelectControl {
         event.preventDefault();
         this.trigger.focus();
       });
-    } else this.trigger.setAttribute('aria-label', select.getAttribute('aria-label') || '选择选项');
+    } else this.trigger.setAttribute('aria-label', select.getAttribute('aria-label') || t('select.choose-an-option'));
     this.value = document.createElement('span');
     this.value.id = `${this.id}-value`;
     this.value.className = 'select-value';
@@ -45,7 +46,7 @@ export class SelectControl {
     this.popup.id = `${this.id}-list`;
     this.popup.className = 'select-popup';
     this.popup.setAttribute('role', 'listbox');
-    this.popup.setAttribute('aria-label', label?.textContent.trim() || '可选项目');
+    this.popup.setAttribute('aria-label', label?.textContent.trim() || t('select.available-options'));
     this.popup.hidden = true;
     document.body.append(this.popup);
     this.trigger.addEventListener('click', () => (this.popup.hidden ? this.open() : this.close()));
@@ -78,8 +79,11 @@ export class SelectControl {
 
   // 程序更新选项或取消表单修改后，同步显示文本而不触发额外保存。
   sync() {
+    const label = this.select.labels?.[0];
+    if (!label) this.trigger.setAttribute('aria-label', this.select.getAttribute('aria-label') || t('select.choose-an-option'));
+    this.popup.setAttribute('aria-label', label?.textContent.trim() || t('select.available-options'));
     const chosen = this.select.selectedOptions[0];
-    this.value.textContent = chosen?.label || '请选择';
+    this.value.textContent = chosen?.label || t('select.select-an-option');
     this.trigger.title = chosen?.label || '';
     this.trigger.disabled = this.select.disabled || !this.select.length;
     // 折叠时只同步当前文字，打开哪个菜单才创建哪个菜单的选项和事件监听。

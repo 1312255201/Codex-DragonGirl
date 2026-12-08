@@ -1,3 +1,4 @@
+import { localizedFields, t } from '../shared/i18n.js';
 import { CHARACTERS, characterById } from '../shared/characters.js';
 import { DRAGON_GEAR, dragonEyeTone, dragonHairstyle, dragonOutfit } from '../shared/dragon-gear.js';
 import { KANNA_OUTFITS, kannaOutfit } from '../shared/kanna-outfits.js';
@@ -22,31 +23,31 @@ const ORIGINAL_GEAR = {
   maro: {
     size: [1254, 1254],
     parts: [
-      { id: 'tuft', label: '翘发', target: [278, 152] },
-      { id: 'eyes', label: '瞳孔', target: [440, 620] },
-      { id: 'hair', label: '发型', target: [843, 272] },
-      { id: 'clothes', label: '服饰', target: [686, 932], setting: 'maroOutfitId', choices: MARO_OUTFITS },
-    ],
+      { id: 'tuft', label: 'companion-config.hair-tuft', target: [278, 152] },
+      { id: 'eyes', label: 'companion-config.eyes', target: [440, 620] },
+      { id: 'hair', label: 'companion-config.hairstyle', target: [843, 272] },
+      { id: 'clothes', label: 'companion-config.outfit', target: [686, 932], setting: 'maroOutfitId', choices: MARO_OUTFITS },
+    ].map((part) => localizedFields(part, 'label')),
   },
   // 兔帽、瞳孔、发饰和服饰各用原版部件，连线沿用原画坐标。
   kokkoro: {
     size: [1299, 1211],
     parts: [
-      { id: 'hat', label: '兔帽', target: [309, 275] },
-      { id: 'eyes', label: '瞳孔', target: [393, 734] },
-      { id: 'accessory', label: '发饰', target: [1012, 680] },
-      { id: 'clothes', label: '服饰', target: [641, 1174] },
-    ],
+      { id: 'hat', label: 'companion-config.bunny-hat', target: [309, 275] },
+      { id: 'eyes', label: 'companion-config.eyes', target: [393, 734] },
+      { id: 'accessory', label: 'companion-config.hair-ornament', target: [1012, 680] },
+      { id: 'clothes', label: 'companion-config.outfit', target: [641, 1174] },
+    ].map((part) => localizedFields(part, 'label')),
   },
   // 连线分别落在康娜的左角、蓝瞳、右侧发珠和披肩绣边上。
   kanna: {
     size: [1254, 1254],
     parts: [
-      { id: 'horns', label: '龙角', target: [265, 287] },
-      { id: 'eyes', label: '瞳孔', target: [452, 682] },
-      { id: 'beads', label: '发珠', target: [1005, 999] },
-      { id: 'clothes', label: '服饰', target: [740, 1164], setting: 'kannaOutfitId', choices: KANNA_OUTFITS },
-    ],
+      { id: 'horns', label: 'companion-config.horns', target: [265, 287] },
+      { id: 'eyes', label: 'companion-config.eyes', target: [452, 682] },
+      { id: 'beads', label: 'companion-config.hair-beads', target: [1005, 999] },
+      { id: 'clothes', label: 'companion-config.outfit', target: [740, 1164], setting: 'kannaOutfitId', choices: KANNA_OUTFITS },
+    ].map((part) => localizedFields(part, 'label')),
   },
 };
 
@@ -116,7 +117,9 @@ export class CompanionConfigView {
       image.decoding = 'async';
       image.loading = 'lazy';
       image.src = ASSET_ORIGIN + avatar;
-      button.append(image, name);
+      const label = document.createElement('span');
+      label.textContent = name;
+      button.append(image, label);
       // 选中状态由已保存的角色决定，点击时清除自定义原画覆盖。
       button.addEventListener('click', () => {
         if (button.getAttribute('aria-pressed') !== 'true') void this.commit(() => this.selectCharacter(id));
@@ -146,7 +149,7 @@ export class CompanionConfigView {
     this.portrait.width = width;
     this.portrait.height = height;
     this.portrait.parentElement.style.aspectRatio = width + ' / ' + height;
-    this.portrait.setAttribute('aria-label', character.name + '外观预览');
+    this.portrait.setAttribute('aria-label', t('companion-config.preview-for', { name: character.name }));
     delete this.portrait.dataset.asset;
     delete this.portrait.dataset.hairstyle;
     delete this.portrait.dataset.outfit;
@@ -157,7 +160,7 @@ export class CompanionConfigView {
     // 固定部件沿用原版图，可切换的服饰从内置清单读取。
     const gear = original ? original.parts.map((part) => ({
       ...part,
-      choices: part.choices ?? [{ name: '原版' + part.label, icon: `assets/characters/${character.id}/gear/${part.id}.webp` }],
+      choices: part.choices ?? [{ name: t('companion-config.original-part', { part: part.label }), icon: `assets/characters/${character.id}/gear/${part.id}.webp` }],
     })) : DRAGON_GEAR;
     for (const [index, slot] of gear.entries()) {
       const { tile, visual, image } = gearView('dragon-slot', 'button', slot.choices[0], slot.label);
@@ -212,7 +215,7 @@ export class CompanionConfigView {
     this.choiceOptions = null;
     if (!slot) return;
     this.slots.get(slot.id).tile.setAttribute('aria-expanded', 'true');
-    this.options.setAttribute('aria-label', slot.setting ? '选择' + slot.label : slot.label + '原版');
+    this.options.setAttribute('aria-label', t(slot.setting ? 'companion-config.choose-part' : 'companion-config.original-part', { part: slot.label }));
     if (slot.setting === 'dragonEyeId') {
       this.showEyeOptions(slot);
     } else if (slot.setting) {
@@ -332,6 +335,16 @@ export class CompanionConfigView {
     this.color = { preset, picker, chip, input };
   }
 
+  // 原画和部件数据不随语言变化，头像标签和当前部件卡重新取用译文。
+  translate() {
+    for (const { id, name } of CHARACTERS) {
+      const button = this.characterButtons.get(id);
+      button.querySelector('span').textContent = name;
+    }
+    if (this.character) this.renderCharacter(this.character);
+    if (this.settings) this.update(this.settings);
+  }
+
   // 角色设置的推送同步选中状态，额度推送不重建部件控件。
   update(settings) {
     this.settings = settings;
@@ -444,7 +457,7 @@ export class CompanionConfigView {
     } catch {
       if (this.preview === preview) {
         this.preview = null;
-        this.toast(this.character.name + '预览暂时无法加载');
+        this.toast(t('companion-config.unavailable-preview', { name: this.character.name }));
       }
     }
   }

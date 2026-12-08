@@ -13,7 +13,7 @@ export function resolveResourcePath(root, address) {
       relative.split('/').some((segment) => segment === '..' || segment === '.')
     )
       return null;
-    if (!/^(src\/(renderer|shared)\/|assets\/characters\/)/.test(relative)) return null;
+    if (!/^locales\/zh-CN\.json$/.test(relative) && !/^(src\/(renderer|shared)\/|assets\/characters\/)/.test(relative)) return null;
     const resolved = path.resolve(base, relative);
     return resolved.startsWith(base + path.sep) ? resolved : null;
   } catch {

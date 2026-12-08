@@ -1,3 +1,4 @@
+import { defaultText } from '../shared/i18n.js';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -8,14 +9,14 @@ import { accountEnvironment, cliCandidates } from './platform.js';
 const verifiedWindowsClis = new Map();
 const runFile = promisify(execFile);
 export const CLI_UNAVAILABLE = 'CODEX_CLI_UNAVAILABLE';
-export const CLI_UNAVAILABLE_MESSAGE = '找不到可运行的 Codex CLI，请检查安装后刷新账户';
-export const GENERIC_RPC_ERROR = 'Codex 查询失败，请刷新或查看连接诊断';
+export const CLI_UNAVAILABLE_MESSAGE = defaultText('diagnostic.cli');
+export const GENERIC_RPC_ERROR = defaultText('diagnostic.query');
 // 初始化错误可能已经脱敏；诊断层再次分类时保留这组固定提示。
 const RPC_MESSAGES = {
-  login: '登录状态失效，请在对应 Codex 实例重新登录',
-  rateLimit: '查询被限流，稍后自动重试',
-  connection: '连接暂不可用，请检查该实例的代理或网络',
-  unsupported: '当前 Codex 版本不支持这个查询',
+  login: defaultText('diagnostic.login'),
+  rateLimit: defaultText('diagnostic.rate-limit'),
+  connection: defaultText('diagnostic.connection'),
+  unsupported: defaultText('diagnostic.unsupported'),
 };
 const SAFE_RPC_MESSAGES = new Set([...Object.values(RPC_MESSAGES), CLI_UNAVAILABLE_MESSAGE, GENERIC_RPC_ERROR]);
 const RPC_MESSAGES_BY_CODE = new Map([['401', RPC_MESSAGES.login], ['429', RPC_MESSAGES.rateLimit], ['-32601', RPC_MESSAGES.unsupported]]);

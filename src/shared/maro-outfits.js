@@ -1,13 +1,14 @@
+import { localizedFields } from './i18n.js';
 const ROOT = 'assets/characters/maro/';
 
 // 衣柜名称用于界面显示，内部编号用于兼容已经保存的服饰选择。
 export const MARO_OUTFITS = Object.freeze([
-  { id: 'original', name: '原版服饰', icon: ROOT + 'gear/clothes.webp' },
-  { id: 'cardigan-redraw', name: '焦糖开衫', icon: ROOT + 'gear/cardigan.webp' },
-  { id: 'bun-hoodie-redraw', name: '红豆包卫衣', icon: ROOT + 'gear/bun-hoodie.webp' },
-].map((outfit) => Object.freeze({
+  { id: 'original', name: 'maro-outfits.original-outfit', icon: ROOT + 'gear/clothes.webp' },
+  { id: 'cardigan-redraw', name: 'maro-outfits.caramel-cardigan', icon: ROOT + 'gear/cardigan.webp' },
+  { id: 'bun-hoodie-redraw', name: 'maro-outfits.red-bean-bun-hoodie', icon: ROOT + 'gear/bun-hoodie.webp' },
+].map((outfit) => Object.freeze(localizedFields({
   ...outfit, layerDirectory: outfit.id === 'original' ? null : ROOT + 'outfits/' + outfit.id + '/',
-})));
+}, 'name'))));
 
 // 读取旧设置或收到旧款选择时，找到仍在衣柜中的同一款衣服。
 const LEGACY_MARO_OUTFITS = new Map([

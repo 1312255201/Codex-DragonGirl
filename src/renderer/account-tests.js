@@ -1,5 +1,6 @@
-import { PELICAN_PROMPT, EFFORT_LABELS, extractTestHtml } from '../shared/account-tests.js';
-import { instanceLabel, planLabel } from '../shared/presentation.js';
+import { diagnosticText, locale, t } from '../shared/i18n.js';
+import { pelicanPrompt, EFFORT_LABELS, extractTestHtml } from '../shared/account-tests.js';
+import { instanceLabel, planLabel, windowLabel } from '../shared/presentation.js';
 import { syncSelects } from './select.js';
 import { TestPreview } from './test-preview.js';
 
@@ -17,7 +18,7 @@ function element(tag, className, text) {
 
 // 耗时和用量使用一致的紧凑排版，未返回的数据保持未知。
 function metrics(duration, tokens) {
-  return [`${Number.isFinite(duration) ? (duration / 1000).toFixed(1) : '—'} 秒`, `${Number.isFinite(tokens) ? tokens.toLocaleString('zh-CN') : '—'} Tokens`];
+  return [t('account-tests.sec', { 0: Number.isFinite(duration) ? (duration / 1000).toFixed(1) : '—' }), `${Number.isFinite(tokens) ? tokens.toLocaleString(locale) : '—'} ${t('ui.tokens')}`];
 }
 
 // 运行中的时间按开始时刻持续更新，结束后保留服务记录的真实耗时。
@@ -38,9 +39,9 @@ function previewState(container, status, error = '') {
   node.setAttribute('role', 'status');
   const icon = element('span', pending ? 'test-loading' : 'test-state-icon', pending ? '' : status === 'failed' ? '!' : status === 'completed' ? '—' : '×');
   icon.setAttribute('aria-hidden', 'true');
-  const labels = { queued: '等待测试', running: '正在生成', failed: '测试失败', cancelled: '已取消', interrupted: '已中断', completed: '暂无可用预览' };
-  node.append(icon, element('strong', '', labels[status] || '暂无预览'));
-  if (error) node.append(element('p', 'test-state-message', error));
+  const labels = { queued: t('account-tests.waiting-to-start'), running: t('account-tests.generating'), failed: t('account-tests.test-failed'), cancelled: t('account-tests.canceled'), interrupted: t('account-tests.interrupted'), completed: t('account-tests.no-preview-available') };
+  node.append(icon, element('strong', '', labels[status] || t('account-tests.no-preview')));
+  if (error) node.append(element('p', 'test-state-message', diagnosticText(error)));
   container.replaceChildren(node);
 }
 
@@ -58,11 +59,12 @@ export class AccountTestsView {
     this.historyCards = new Map();
     // 长时间思考没有文本事件时，时间仍然更新，不重建画面或加载动画。
     setInterval(() => this.updateTimes(), 1000);
-    this.$('#test-prompt').value = PELICAN_PROMPT;
+    this.defaultPrompt = pelicanPrompt();
+    this.$('#test-prompt').value = this.defaultPrompt;
     this.promptCount();
     for (const button of this.root.querySelectorAll('[data-test-tab]')) this.bindElement(button, () => this.switchPane(button.dataset.testTab));
     this.bind('#test-back-history', () => this.switchPane('history'));
-    this.bind('#test-reset-prompt', () => { this.$('#test-prompt').value = PELICAN_PROMPT; this.promptCount(); this.controls(); });
+    this.bind('#test-reset-prompt', () => { this.$('#test-prompt').value = pelicanPrompt(); this.promptCount(); this.controls(); });
     this.$('#test-kind').addEventListener('change', () => this.changeKind());
     this.$('#test-prompt').addEventListener('input', () => { this.promptCount(); this.controls(); });
     this.$('#test-model').addEventListener('change', () => { this.modelChoice = this.$('#test-model').value; this.effortChoice = 'medium'; this.modelStatus(''); this.efforts(); });
@@ -79,7 +81,7 @@ export class AccountTestsView {
       this.$('#test-cancel').disabled = true;
       try { await this.call('test-cancel', this.record.id); } finally { this.controls(); }
     });
-    this.bind('#test-export-run', async () => { if (await this.call('test-export', { id: this.record.id })) this.toast('测试记录已导出'); });
+    this.bind('#test-export-run', async () => { if (await this.call('test-export', { id: this.record.id })) this.toast(t('account-tests.test-run-exported')); });
     this.bind('#test-refresh-history', () => this.history());
     this.bind('#test-history-prev', () => { this.historyPage--; return this.history(); });
     this.bind('#test-history-next', () => { this.historyPage++; return this.history(); });
@@ -114,14 +116,37 @@ export class AccountTestsView {
   changeKind() {
     const custom = this.$('#test-kind').value === 'custom';
     if (custom) { this.pelicanDraft = this.$('#test-prompt').value; this.$('#test-prompt').value = this.customDraft || ''; }
-    else { this.customDraft = this.$('#test-prompt').value; this.$('#test-prompt').value = this.pelicanDraft || PELICAN_PROMPT; }
+    else { this.customDraft = this.$('#test-prompt').value; this.$('#test-prompt').value = this.pelicanDraft || pelicanPrompt(); }
     this.$('#test-reset-prompt').hidden = custom;
     this.promptCount();
     this.controls();
   }
 
   // 字数占用固定位置，输入不会改变表单布局。
-  promptCount() { this.$('#test-prompt-count').textContent = `${this.$('#test-prompt').value.length.toLocaleString('zh-CN')} / 20,000`; }
+  promptCount() { this.$('#test-prompt-count').textContent = `${this.$('#test-prompt').value.length.toLocaleString(locale)} / 20,000`; }
+
+  // 语言切换只替换尚未修改的默认题目，保留自定义题目和已有测试结果。
+  translate() {
+    const next = pelicanPrompt();
+    const prompt = this.$('#test-prompt');
+    if (this.$('#test-kind').value !== 'custom' && prompt.value === this.defaultPrompt) prompt.value = next;
+    if (this.pelicanDraft === this.defaultPrompt) this.pelicanDraft = next;
+    this.defaultPrompt = next;
+    this.promptCount();
+    this.efforts();
+    if (this.pane === 'history') void this.history().catch(() => {});
+    if (this.pane === 'detail' && this.record) {
+      // 切换文案时保留已有预览节点、动画进度和源码选择。
+      for (const card of this.cards.values()) {
+        card.sourceButton.textContent = t('account-tests.source');
+        card.preview.title = t('account-tests.response-preview-for', { 0: card.current.name });
+        if (card.preview.frame) card.preview.frame.title = card.preview.title;
+      }
+      this.renderDetail();
+    }
+    this.modelStatus(this.modelStatusKey);
+    this.accounts();
+  }
 
   // 账号刷新保留勾选与模型，仅数据有变化时重建列表。
   updateAccounts() {
@@ -148,7 +173,7 @@ export class AccountTestsView {
       Object.assign(check, { type: 'checkbox', value: instance.id, checked: this.selected.has(instance.id), disabled: !!this.activeId || !!this.starting });
       check.addEventListener('change', () => {
         if (check.checked) {
-          if (this.selected.size >= 20) { check.checked = false; this.toast('一次最多选择 20 个实例'); return; }
+          if (this.selected.size >= 20) { check.checked = false; this.toast(t('account-tests.choose-up-to-20-instances-per-test')); return; }
           this.selected.add(instance.id);
         } else this.selected.delete(instance.id);
         this.selectionChanged();
@@ -156,18 +181,18 @@ export class AccountTestsView {
       const copy = element('span', 'test-account-copy'), heading = element('span', 'test-account-heading');
       const name = element('strong', 'test-account-name', instanceLabel(instance, state.settings));
       const plan = element('span', 'test-plan', planLabel(instance.account?.type === 'apiKey' ? 'apiKey' : instance.account?.planType || instance.quota?.buckets?.[0]?.plan));
-      const failure = this.catalogErrors.get(instance.id);
+      const failure = diagnosticText(this.catalogErrors.get(instance.id));
       const shared = instance.identity && state.instances.some((i) => i.id !== instance.id && i.identity === instance.identity);
       heading.append(name, plan);
-      copy.append(heading, element('span', failure ? 'test-error' : 'hint', failure || `${instance.running ? '运行中' : '未运行'}${shared ? ' · 共享账号额度' : ''}`));
+      copy.append(heading, element('span', failure ? 'test-error' : 'hint', failure || `${instance.running ? t('account-tests.running') : t('dashboard.stopped')}${shared ? t('account-tests.shared-account-quota') : ''}`));
       const quotas = element('span', 'test-account-quotas');
-      for (const window of (instance.quota?.buckets?.[0]?.windows || []).slice(0, 2)) quotas.append(element('span', 'hint', `${window.label} ${instance.stale ? '待刷新' : `${Math.round(window.remaining)}%`}`));
+      for (const window of (instance.quota?.buckets?.[0]?.windows || []).slice(0, 2)) quotas.append(element('span', 'hint', `${windowLabel(window.minutes)} ${instance.stale ? t('account-tests.refresh-pending') : `${Math.round(window.remaining)}%`}`));
       row.append(check, copy, quotas);
       box.append(row);
     }
-    if (!instances.length) box.append(element('p', 'empty', state.instances.length ? '没有匹配的实例' : '还没有发现实例，请先在账户总览添加目录并登录。'));
+    if (!instances.length) box.append(element('p', 'empty', state.instances.length ? t('account-tests.no-matching-instances') : t('account-tests.no-instances-found-add-a-data-folder')));
     this.$('#test-selection-count').textContent = `${this.selected.size} / ${state.instances.length}`;
-    this.$('#test-select-all').textContent = state.instances.length && this.selected.size === state.instances.length ? '取消全选' : '全选';
+    this.$('#test-select-all').textContent = state.instances.length && this.selected.size === state.instances.length ? t('account-tests.clear-selection') : t('ui.select-all');
   }
 
   // 勾选变化立即废弃旧目录，按新账号的共同模型重新判断默认型号。
@@ -185,7 +210,13 @@ export class AccountTestsView {
   }
 
   // 模型成功读取后不显示说明，只保留必要的错误反馈。
-  modelStatus(text) { this.$('#test-model-status').textContent = text; this.$('#test-model-status').hidden = !text; }
+  modelStatus(key) {
+    this.modelStatusKey = key;
+    const text = key ? t(key) : '';
+    const status = this.$('#test-model-status');
+    status.textContent = text;
+    status.hidden = !text;
+  }
 
   // 异步目录与本次账号选择绑定，过期响应不能覆盖新选择。
   async loadModels() {
@@ -203,12 +234,12 @@ export class AccountTestsView {
       this.catalog = catalog.models;
       this.catalogErrors = new Map(catalog.accounts.filter((a) => a.error).map((a) => [a.id, a.error]));
       this.setModels();
-      if (this.catalogErrors.size) this.modelStatus('部分账号读取失败，请处理账号行中的提示后重试。');
-      else if (!this.catalog.length) this.modelStatus('所选账号没有共同可用的模型，请调整账号选择。');
-      else if (!this.catalog.some((m) => m.id === this.$('#test-model').value)) this.modelStatus('所选账号暂不支持当前模型，请选择其他可用型号。');
+      if (this.catalogErrors.size) this.modelStatus('account-tests.some-accounts-couldn-t-be-read-check');
+      else if (!this.catalog.length) this.modelStatus('account-tests.the-selected-accounts-have-no-models-in');
+      else if (!this.catalog.some((m) => m.id === this.$('#test-model').value)) this.modelStatus('account-tests.some-selected-accounts-do-not-support-this');
       this.accounts();
     } catch (error) {
-      if (request === this.catalogRequest) this.modelStatus('模型读取失败，请重试。');
+      if (request === this.catalogRequest) this.modelStatus('account-tests.couldn-t-load-models-try-again');
       throw error;
     } finally { if (request === this.catalogRequest) { this.loadingModels = false; this.controls(); } }
   }
@@ -234,7 +265,7 @@ export class AccountTestsView {
     const model = this.catalog.find((m) => m.id === this.$('#test-model').value), select = this.$('#test-effort');
     select.replaceChildren();
     for (const effort of model?.efforts || []) select.add(new Option(EFFORT_LABELS[effort] || effort, effort));
-    if (!select.options.length) select.add(new Option(model ? '模型默认' : '中', model ? '' : 'medium'));
+    if (!select.options.length) select.add(new Option(model ? t('account-tests.model-default') : t('ui.medium'), model ? '' : 'medium'));
     select.value = model?.efforts.includes(this.effortChoice) ? this.effortChoice : model?.efforts.includes('medium') ? 'medium' : select.options[0].value;
     this.controls();
   }
@@ -246,9 +277,9 @@ export class AccountTestsView {
     this.$('#test-model').disabled = busy || this.loadingModels || !this.catalog.length;
     this.$('#test-effort').disabled = busy || !this.catalog.length;
     this.$('#test-load-models').disabled = busy || this.loadingModels || !this.selected.size;
-    this.$('#test-load-models').textContent = this.loadingModels ? '读取中…' : '刷新模型';
+    this.$('#test-load-models').textContent = this.loadingModels ? t('account-tests.loading') : t('ui.refresh-models');
     this.$('#test-start').disabled = busy || this.loadingModels || !this.selected.size || !this.catalog.some((model) => model.id === this.$('#test-model').value) || !this.$('#test-prompt').value.trim();
-    this.$('#test-start').textContent = busy ? '测试进行中…' : '开始测试';
+    this.$('#test-start').textContent = busy ? t('account-tests.test-running') : t('ui.start-test');
     this.$('#test-current').hidden = !this.activeId || (this.pane === 'detail' && this.record?.id === this.activeId);
     this.$('#test-cancel').hidden = !this.activeId || this.record?.id !== this.activeId;
     this.$('#test-cancel').disabled = !!this.record?.cancelling;
@@ -315,8 +346,8 @@ export class AccountTestsView {
   // 标题、参数和始终可见的提示词收进同一块区域，避免零散的信息行。
   renderDetail() {
     const run = this.record;
-    this.$('#test-detail-title').textContent = run.kind === 'pelican' ? '鹈鹕动画' : '自定义提示词';
-    this.$('#test-detail-meta').textContent = `${this.modelName(run.model)} · 思考强度 ${EFFORT_LABELS[run.effort] || run.effort || '模型默认'} · ${new Date(run.createdAt).toLocaleString('zh-CN')}`;
+    this.$('#test-detail-title').textContent = run.kind === 'pelican' ? t('ui.pelican-animation') : t('ui.custom-prompt');
+    this.$('#test-detail-meta').textContent = t('account-tests.effort', { 0: this.modelName(run.model), 1: EFFORT_LABELS[run.effort] || run.effort || t('account-tests.model-default'), 2: new Date(run.createdAt).toLocaleString(locale) });
     const progress = run.storageError || `${run.results.filter((r) => r.status === 'completed').length} / ${run.results.length}`;
     if (this.$('#test-detail-status').textContent !== progress) this.$('#test-detail-status').textContent = progress;
     for (const result of run.results) this.resultCard(run, result);
@@ -335,8 +366,8 @@ export class AccountTestsView {
       heading.append(name);
       const tools = element('div', 'test-result-tools'), tabs = element('div', 'test-view-tabs');
       card.meta = element('span', 'hint');
-      card.previewButton = element('button', '', '预览');
-      card.sourceButton = element('button', '', '源码');
+      card.previewButton = element('button', '', t('account-tests.preview'));
+      card.sourceButton = element('button', '', t('account-tests.source'));
       tabs.append(card.previewButton, card.sourceButton);
       tools.append(card.meta, tabs);
       const content = element('div', 'test-result-content');
@@ -344,7 +375,7 @@ export class AccountTestsView {
       card.placeholder = element('div', 'test-result-placeholder');
       card.output = element('pre', 'test-output');
       content.append(card.stage, card.placeholder, card.output);
-      card.preview = new TestPreview(card.stage, `${result.name}的回答预览`);
+      card.preview = new TestPreview(card.stage, t('account-tests.response-preview-for', { 0: result.name }));
       for (const [button, view] of [[card.previewButton, 'preview'], [card.sourceButton, 'source']]) this.bindElement(button, () => { card.view = view; card.chosenView = true; this.cardView(card); });
       card.append(heading, tools, content);
       this.cards.set(result.instanceId, card);
@@ -353,10 +384,10 @@ export class AccountTestsView {
     card.current = result;
     card.dataset.status = result.status;
     card.meta.textContent = metrics(elapsed(result), result.usage?.totalTokens).join(' · ');
-    card.output.textContent = result.text || '暂无回答';
+    card.output.textContent = result.text || t('account-tests.no-response-yet');
     card.html = result.status === 'completed' && extractTestHtml(result.text);
     card.expectsHtml = run.kind === 'pelican' || !!card.html || looksLikeMarkup(result.text);
-    const stateKey = `${result.status}:${result.error || ''}`;
+    const stateKey = `${locale}:${result.status}:${result.error || ''}`;
     if (card.stateKey !== stateKey) {
       previewState(card.placeholder, result.status, result.error);
       card.stateKey = stateKey;
@@ -374,7 +405,7 @@ export class AccountTestsView {
     card.stage.hidden = !showingPage;
     card.output.hidden = !showingText;
     card.placeholder.hidden = showingPage || showingText;
-    card.previewButton.textContent = card.expectsHtml ? '预览' : '回答';
+    card.previewButton.textContent = card.expectsHtml ? t('account-tests.preview') : t('account-tests.response');
     card.sourceButton.hidden = !card.expectsHtml;
     card.sourceButton.disabled = !card.current.text;
     card.previewButton.classList.toggle('selected', card.view !== 'source');
@@ -412,7 +443,7 @@ export class AccountTestsView {
       mini.preview = null;
       mini.stage.replaceChildren();
       if (html) {
-        mini.preview = new TestPreview(mini.stage, `${result.name}的历史预览`);
+        mini.preview = new TestPreview(mini.stage, t('account-tests.historical-preview-for', { 0: result.name }));
         mini.preview.setSource(`dragon-preview://test/${run.id}/${result.instanceId}`);
         this.thumbnails.push(mini.preview);
       } else if (result.status === 'completed' && !isMarkup && result.text) {
@@ -449,12 +480,12 @@ export class AccountTestsView {
     for (const run of history.records) {
       const card = element('article', 'panel test-history-card'), header = element('div', 'test-history-heading'), copy = element('div', 'test-history-copy');
       card.dataset.recordId = run.id;
-      copy.append(element('h3', '', run.kind === 'pelican' ? '鹈鹕动画' : '自定义提示词'), element('p', 'hint', `${this.modelName(run.model)} · ${EFFORT_LABELS[run.effort] || run.effort || '模型默认'}`), element('p', 'hint', new Date(run.createdAt).toLocaleString('zh-CN')));
-      const actions = element('div', 'test-history-actions'), view = element('button', 'test-history-action', '查看'), remove = element('button', 'test-history-action', '删除');
+      copy.append(element('h3', '', run.kind === 'pelican' ? t('ui.pelican-animation') : t('ui.custom-prompt')), element('p', 'hint', `${this.modelName(run.model)} · ${EFFORT_LABELS[run.effort] || run.effort || t('account-tests.model-default')}`), element('p', 'hint', new Date(run.createdAt).toLocaleString(locale)));
+      const actions = element('div', 'test-history-actions'), view = element('button', 'test-history-action', t('account-tests.view')), remove = element('button', 'test-history-action', t('account-tests.delete'));
       remove.disabled = history.activeId === run.id;
       this.bindElement(view, async () => this.show(await this.call('test-read', run.id)));
       this.bindElement(remove, async () => {
-        if (remove.dataset.confirm !== 'yes') { remove.dataset.confirm = 'yes'; remove.textContent = '确认删除'; return; }
+        if (remove.dataset.confirm !== 'yes') { remove.dataset.confirm = 'yes'; remove.textContent = t('account-tests.confirm-deletion'); return; }
         remove.disabled = true;
         try { await this.call('test-delete', run.id); if (this.record?.id === run.id) this.record = null; await this.history(); }
         catch (error) { remove.disabled = false; throw error; }
@@ -482,9 +513,9 @@ export class AccountTestsView {
       card.append(header, previews);
       box.append(card);
     }
-    if (!history.records.length) box.append(element('div', 'panel empty', '还没有测试记录'));
+    if (!history.records.length) box.append(element('div', 'panel empty', t('account-tests.no-test-runs-yet')));
     if (this.latestRun) this.updateHistoryRun(this.latestRun);
-    this.$('#test-history-page').textContent = `第 ${history.page} / ${history.pages} 页 · 共 ${history.total} 条`;
+    this.$('#test-history-page').textContent = t('account-tests.page-runs', { 0: history.page, 1: history.pages, 2: history.total });
     this.$('#test-history-prev').disabled = history.page <= 1;
     this.$('#test-history-next').disabled = history.page >= history.pages;
     this.controls();

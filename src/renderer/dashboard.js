@@ -1,7 +1,11 @@
+import { DEFAULT_BUBBLE_TEMPLATE, diagnosticText, locale, t, useLanguage } from '../shared/i18n.js';
+import { translateDocument } from './i18n-dom.js';
+import { ChangelogView } from './changelog.js';
+import { bindSidebarSnow } from './sidebar-snow.js';
 import { eventAudioId } from '../shared/audio-library.js';
 import { SoundLibraryView } from './sound-library.js';
 import { enhanceSelects, syncSelects, closeSelects, destroySelects } from './select.js';
-import { planLabel, instanceLabel, originLabel, quotaAvailableWindows } from '../shared/presentation.js';
+import { planLabel, instanceLabel, modelLabel, originLabel, quotaAvailableWindows, usageSourceLabel, windowLabel } from '../shared/presentation.js';
 import { SoundEngine } from './audio.js';
 import { dayKey, midnight, nextDay, formatterForZone } from '../shared/time.js';
 import { activityCalendar, activityLevel } from '../shared/activity.js';
@@ -30,17 +34,18 @@ let state,
   tooltipTarget;
 const THREAD_PAGE_SIZE = 20;
 const accountCards = new Map();
-let accountTests, companionConfig, soundLibrary;
+let accountTests, companionConfig, soundLibrary, changelog, paintUpdate;
+let sidebarSnow, dashboardVisible;
 let indexedReport, threadChildren;
 const $ = (selector) => document.querySelector(selector);
 const names = {
-  press: '按下',
-  release: '松开',
-  complete: '任务完成',
-  error: '任务异常',
-  question: '等待回答',
-  approval: '等待授权',
-  quota: '额度提醒',
+  press: 'dashboard.press',
+  release: 'dashboard.release',
+  complete: 'dashboard.task-completed',
+  error: 'dashboard.task-failed',
+  question: 'dashboard.waiting-for-reply',
+  approval: 'dashboard.waiting-for-approval',
+  quota: 'dashboard.quota-alert',
 };
 // 所有用户或日志文本以 textContent 创建，避免注入 HTML。
 function node(tag, className, text) {
@@ -66,13 +71,18 @@ function toast(message) {
   toastTimer = setTimeout(() => ($('#toast').hidden = true), 5000);
 }
 // 复用各处既定的数字精度与日期格式，后台刷新时直接格式化最新数值。
-const compactNumber = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 2 });
 const moneyPrecision = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-const standardMoney = new Intl.NumberFormat('zh-CN', moneyPrecision);
-const compactMoney = new Intl.NumberFormat('zh-CN', { ...moneyPrecision, notation: 'compact' });
 const resetFields = { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
-const resetClock = formatterForZone('zh-CN', resetFields);
-const creditExpiry = formatterForZone('zh-CN', { ...resetFields, year: 'numeric' });
+let compactNumber, standardMoney, compactMoney, resetClock, creditExpiry;
+
+// 格式器随已选语言更新，定时刷新额度时复用同一组实例。
+function applyFormats() {
+  compactNumber = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 });
+  standardMoney = new Intl.NumberFormat(locale, moneyPrecision);
+  compactMoney = new Intl.NumberFormat(locale, { ...moneyPrecision, notation: 'compact' });
+  resetClock = formatterForZone(locale, resetFields);
+  creditExpiry = formatterForZone(locale, { ...resetFields, year: 'numeric' });
+}
 
 // 统计数字保留两位小数的紧凑写法。
 function compact(n) {
@@ -80,63 +90,81 @@ function compact(n) {
 }
 // 金额明确保留未知状态，人民币只按用户设置的参考汇率换算。
 function money(value) {
-  if (value === null || value === undefined) return '未定价';
+  if (value === null || value === undefined) return t('dashboard.unpriced');
   const cny = state.settings.currency === 'CNY';
   const amount = value * (cny ? state.settings.exchangeRate : 1);
   const format = Math.abs(amount) >= 10000 ? compactMoney : standardMoney;
-  return `${format.format(amount)} ${cny ? '元' : '美元'}`;
+  return `${format.format(amount)} ${cny ? t('ui.cny') : t('ui.usd')}`;
 }
 // 覆盖率以 Tokens 为分母，空账本与尚未读完的账本分别提示。
 function pricingCoverage(data) {
-  if (!data) return '正在读取本机记录';
-  if (!data.total) return '当前没有用量';
+  if (!data) return t('dashboard.reading-local-records');
+  if (!data.total) return t('dashboard.no-usage-in-this-period');
   const coverage = Math.round(data.coverage * 100);
   // 有用量缺失或仅覆盖极小一部分时，避免百分比四舍五入成 100% 或 0%。
   const displayed = coverage === 100 && data.pricedTokens < data.total ? '>99'
     : coverage === 0 && data.pricedTokens > 0 ? '<1' : coverage;
-  return `定价覆盖 ${displayed}%`;
+  return t('dashboard.pricing-coverage', { 0: displayed });
 }
 // 绝对日期和倒计时同时展示，不把计时器结束当作后台已恢复额度。
 function resetText(time) {
-  if (!time) return '重置时间未提供';
+  if (!time) return t('dashboard.reset-time-unavailable');
   const remaining = time - Date.now(),
-    absolute = resetClock(state.settings.timezone).format(time).replace('/', '.');
-  if (remaining <= 0) return `等待服务确认重置 · ${absolute}`;
+    localTime = resetClock(state.settings.timezone).format(time),
+    absolute = locale === 'zh-CN' ? localTime.replace('/', '.') : localTime;
+  if (remaining <= 0) return t('dashboard.waiting-for-reset-confirmation', { 0: absolute });
   const minutes = Math.ceil(remaining / 60000),
     days = Math.floor(minutes / 1440),
     hours = Math.floor((minutes % 1440) / 60);
-  return `${days ? days + '天 ' : ''}${hours}小时 ${minutes % 60}分后 · ${absolute}`;
+  return t('dashboard.in-h-m', { 0: days ? days + t('dashboard.d') : '', 1: hours, 2: minutes % 60, 3: absolute });
 }
 // 重置卡提示只展示服务返回的可用数量与到期信息，缺失明细不推测为永久有效。
 function resetCreditText(credits, stale) {
-  const lines = [`可用重置卡 ${credits.count} 张`];
-  if (stale) lines.push('上次读数已过期，等待刷新');
-  if (credits.count === 0) lines.push('当前没有可用重置卡');
-  else if (!credits.details?.length) lines.push('服务未返回到期明细');
+  const lines = [t('dashboard.reset-credits-available', { 0: credits.count })];
+  if (stale) lines.push(t('dashboard.last-reading-expired-refresh-pending'));
+  if (credits.count === 0) lines.push(t('dashboard.no-reset-credits-available'));
+  else if (!credits.details?.length) lines.push(t('dashboard.no-expiry-details-from-the-service'));
   else {
     const format = creditExpiry(state.settings.timezone);
     for (const [index, credit] of credits.details.entries()) {
       const expiry = !credit.expiryKnown
-        ? '到期时间未知'
+        ? t('dashboard.expiry-unknown')
         : credit.expiresAt === null
-          ? '无到期限制'
-          : `${format.format(credit.expiresAt)} 到期${credit.expiresAt <= Date.now() ? '（等待刷新确认）' : ''}`;
-      lines.push(`第 ${index + 1} 张 · ${expiry}`);
+          ? t('dashboard.no-expiry')
+          : t('dashboard.expires', { 0: format.format(credit.expiresAt), 1: credit.expiresAt <= Date.now() ? t('dashboard.refresh-pending') : '' });
+      lines.push(t('dashboard.credit', { 0: index + 1, 1: expiry }));
     }
-    if (credits.details.length < credits.count) lines.push('其余重置卡未返回到期明细');
+    if (credits.details.length < credits.count) lines.push(t('dashboard.no-expiry-details-for-the-remaining-credits'));
   }
   return lines.join('\n');
 }
+const pageTitles = {
+  overview: ['ui.account-overview', 'ui.view-quota-and-usage-for-each-instance'],
+  usage: ['ui.usage-ledger', 'dashboard.view-local-usage-by-date-instance-and'],
+  'account-tests': ['ui.account-tests', 'dashboard.compare-answers-from-multiple-accounts-using-the'],
+  'dragon-config': ['ui.companion-setup', 'dashboard.switch-companions-and-customize-their-appearance'],
+  changelog: ['changelog.title'],
+  settings: ['ui.system-settings', 'dashboard.manage-appearance-sounds-language-and-statistics'],
+};
+
+// 页面标题和页头操作跟随当前路由及语言，更新时间轴时无需重新切页。
+function renderPageHeader() {
+  const [title, subtitle] = pageTitles[activeTab];
+  $('#title').textContent = t(title);
+  $('#subtitle').hidden = !subtitle;
+  $('#subtitle').textContent = subtitle ? t(subtitle) : '';
+  $('#toggle-filter').hidden = activeTab !== 'usage';
+  const history = activeTab === 'changelog';
+  const hideUsageStatus = history || activeTab === 'dragon-config';
+  $('.header-actions').hidden = hideUsageStatus;
+  $('.page-footer').hidden = hideUsageStatus;
+  $('#changelog-actions').hidden = !history;
+  $('#index-state').hidden = hideUsageStatus || !$('#index-state').textContent;
+}
+
 // 路由只切换本地内容区，设置草稿不因切页丢失。
 function switchTab(tab) {
-  const titles = {
-    overview: ['账户总览', '查看各个实例的额度与使用情况。'],
-    usage: ['用量账本', '按日期、实例和模型查看本机记录。'],
-    'account-tests': ['账号测智', '统一题目和参数，对比各个账号的回答。'],
-    settings: ['偏好设置', '调整显示、声音与统计偏好。'],
-    'dragon-config': ['陪伴配置', '切换桌面角色并查看外观'],
-  };
-  if (!titles[tab]) return;
+  if (!Object.hasOwn(pageTitles, tab)) return;
   if (tab !== 'settings') soundLibrary?.stopPreview();
   closeSelects();
   activeTab = tab;
@@ -150,16 +178,12 @@ function switchTab(tab) {
     else button.removeAttribute('aria-current');
   }
   $('#settings-save-bar').hidden = tab !== 'settings';
-  $('#title').textContent = titles[tab][0];
-  $('#subtitle').textContent = titles[tab][1];
-  $('#toggle-filter').hidden = tab !== 'usage';
-  const configuringCompanion = tab === 'dragon-config';
-  $('.header-actions').hidden = configuringCompanion;
-  $('.page-footer').hidden = configuringCompanion;
-  $('#index-state').hidden = configuringCompanion || !$('#index-state').textContent;
+  renderPageHeader();
+  if (tab === 'overview') renderOverview();
   if (tab === 'usage') void loadReport();
   if (tab === 'account-tests') void accountTests.open().catch(() => {});
-  if (configuringCompanion) companionConfig.open(state.settings);
+  if (tab === 'dragon-config') companionConfig.open(state.settings);
+  if (tab === 'changelog') void changelog.open();
   if (tab === 'settings') {
     if (!draft) fillSettings(state.settings);
     switchSettingsTab(activeSettingsTab);
@@ -189,7 +213,7 @@ function switchSettingsTab(tab) {
 
 // 所有修改通过同一入口标记，底部保存栏准确反映草稿状态。
 function markDirty() {
-  $('#dirty-hint').textContent = '有未保存的修改';
+  $('#dirty-hint').textContent = t('dashboard.unsaved-changes');
   $('#dirty-hint').dataset.dirty = 'true';
 }
 
@@ -234,14 +258,14 @@ function chart(target, daily, limit = 30) {
   target.dataset.chart = signature;
   target.replaceChildren();
   if (!entries.length) {
-    target.append(node('p', 'empty', '暂无本机用量记录'));
+    target.append(node('p', 'empty', t('dashboard.no-local-usage-records')));
     return;
   }
   for (const [day, value] of entries) {
     const column = node('div', 'chart-col'),
       bar = node('div', 'chart-bar');
     bar.style.height = `${Math.max(2, (value / max) * 105)}px`;
-    chartHint(bar, `${day}\n${Number(value).toLocaleString('zh-CN')} Tokens`);
+    chartHint(bar, `${day}\n${Number(value).toLocaleString(locale)} ${t('ui.tokens')}`);
     column.append(bar, node('span', 'chart-label', entries.length > 15 ? day.slice(8) : day.slice(5)));
     target.append(column);
   }
@@ -311,7 +335,7 @@ function renderActivity() {
   const years = [...new Set([today.slice(0, 4), ...Object.keys(report.daily).map((day) => day.slice(0, 4))])].sort().reverse();
   if (!years.includes(String(activityYear))) activityYear = Number(years[0]);
   const select = $('#activity-year');
-  select.replaceChildren(...years.map((year) => new Option(`${year} 年`, year)));
+  select.replaceChildren(...years.map((year) => new Option(t('dashboard.label', { 0: year }), year)));
   select.value = String(activityYear);
   syncSelects(select.parentElement);
   const weeks = activityCalendar(report.daily, activityYear, today);
@@ -321,14 +345,18 @@ function renderActivity() {
   target.dataset.mode = activityMode;
   target.style.setProperty('--weeks', weeks.length);
   const months = node('div', 'activity-months');
-  let lastMonth;
+  const monthFormat = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+  let lastMonth, monthLabel;
+  // 月份文字占用到下个月开始前的全部周列，和上方热力图保持对齐。
   for (const [index, week] of weeks.entries()) {
     const day = week.days.find((day) => day.inYear);
     const month = day?.day.slice(5, 7);
     if (month && month !== lastMonth) {
-      const label = node('span', '', `${Number(month)}月`);
-      label.style.gridColumn = `${index + 1} / span 2`;
-      months.append(label);
+      const column = index + 1;
+      if (monthLabel) monthLabel.style.gridColumnEnd = column;
+      monthLabel = node('span', '', monthFormat.format(Date.UTC(2000, Number(month) - 1)));
+      monthLabel.style.gridColumn = `${column} / -1`;
+      months.append(monthLabel);
       lastMonth = month;
     }
   }
@@ -342,8 +370,8 @@ function renderActivity() {
       if (!day.inYear) cell.classList.add('unavailable');
       else if (!day.available) {
         cell.classList.add('future');
-        chartHint(cell, `${day.day}\n尚未到来`);
-      } else chartHint(cell, `${day.day}\n${day.value.toLocaleString('zh-CN')} Tokens${day.value ? '' : ' · 无用量记录'}`);
+        chartHint(cell, t('dashboard.upcoming', { 0: day.day }));
+      } else chartHint(cell, `${day.day}\n${day.value.toLocaleString(locale)} ${t('ui.tokens')}${day.value ? '' : t('dashboard.no-usage-recorded')}`);
       grid.append(cell);
     }
     target.append(grid);
@@ -356,7 +384,7 @@ function renderActivity() {
       const bar = node('div', 'activity-week-bar');
       bar.style.height = `${Math.max(2, value / maxValue * 128)}px`;
       if (!week.from) column.classList.add('unavailable');
-      else chartHint(column, `${week.from} 至 ${week.to}\n${activityMode === 'weekly' ? '本周' : '年内累计'} ${value.toLocaleString('zh-CN')} Tokens`);
+      else chartHint(column, t('dashboard.to-tokens', { 0: week.from, 1: week.to, 2: activityMode === 'weekly' ? t('dashboard.this-week') : t('dashboard.year-to-date'), 3: value.toLocaleString(locale) }));
       column.append(bar);
       grid.append(column);
     }
@@ -364,7 +392,7 @@ function renderActivity() {
   }
   target.append(months);
   const total = weeks.at(-1)?.cumulative || 0;
-  $('#activity-summary').textContent = `${activityYear} 年 · ${total.toLocaleString('zh-CN')} Tokens · ${days.filter((day) => day.value > 0).length} 个活跃日${activityMode === 'cumulative' ? ' · 按周累计' : ''}`;
+  $('#activity-summary').textContent = t('dashboard.tokens-active-days', { 0: activityYear, 1: total.toLocaleString(locale), 2: days.filter((day) => day.value > 0).length, 3: activityMode === 'cumulative' ? t('dashboard.cumulative-by-week') : '' });
   $('.activity-legend').hidden = activityMode !== 'daily';
 }
 // 每个实例单独显示实时性和错误，共用账户时标明共享而不合计百分比。
@@ -376,7 +404,7 @@ function accountCard(instance) {
   // 重置卡与套餐并排放在卡片右上角，详情只在悬停或键盘聚焦时展开。
   const credits = instance.quota?.resetCredits;
   if (credits) {
-    const badge = node('span', 'reset-credits', `重置卡 ${credits.count} 张`);
+    const badge = node('span', 'reset-credits', t('dashboard.reset-credits', { 0: credits.count }));
     chartHint(badge, resetCreditText(credits, instance.stale), instance.id);
     badges.append(badge);
   }
@@ -391,15 +419,15 @@ function accountCard(instance) {
     node(
       'span',
       instance.running ? 'online' : '',
-      instance.running ? `${instance.pids.length} 个进程运行中` : '未运行',
+      instance.running ? t('dashboard.running-processes', { 0: instance.pids.length }) : t('dashboard.stopped'),
     ),
     node('span', '', `· ${originLabel(instance.origin)}`),
     node(
       'span',
       'account-usage',
       state.today
-        ? `· 今日消耗 ${compact(state.today.homes[instance.id])} Tokens`
-        : '· 今日消耗正在统计',
+        ? t('dashboard.tokens-today', { 0: compact(state.today.homes[instance.id]) })
+        : t('dashboard.calculating-today-s-usage'),
     ),
   );
   card.append(header, meta);
@@ -411,7 +439,7 @@ function accountCard(instance) {
       node(
         'div',
         'account-note',
-        `与「${instanceLabel(duplicate, state.settings)}」共享账户额度；本机记录各自归属。`,
+        t('dashboard.shares-account-quota-with-local-usage-is', { 0: instanceLabel(duplicate, state.settings) }),
       ),
     );
   if (instance.quota?.buckets.length) {
@@ -425,13 +453,13 @@ function accountCard(instance) {
           top = node('div', 'quota-top'),
           track = node('div', 'track'),
           fill = node('div', 'fill');
-        if (window.isBlockedByWeeklyLimit) row.title = '周额度已耗尽，5 小时额度暂不可用';
+        if (window.isBlockedByWeeklyLimit) row.title = t('dashboard.weekly-quota-is-exhausted-the-5-hour');
         top.append(
-          node('span', '', window.label),
+          node('span', '', windowLabel(window.minutes)),
           node(
             'span',
             'quota-value',
-            `${window.remaining > 0 && window.remaining < 1 ? '不足 1' : window.remaining.toFixed(0)}% 剩余`,
+            t('dashboard.left', { 0: window.remaining > 0 && window.remaining < 1 ? t('dashboard.less-than-1') : window.remaining.toFixed(0) }),
           ),
         );
         fill.style.width = `${window.remaining}%`;
@@ -441,21 +469,21 @@ function accountCard(instance) {
       }
     }
     if (instance.quota.allowed === false)
-      card.append(node('div', 'account-note error-note', '服务当前报告：普通额度不可用'));
+      card.append(node('div', 'account-note error-note', t('dashboard.the-service-reports-that-standard-quota-is')));
   } else
     card.append(
-      node('div', 'account-note', instance.loading ? '正在读取官方额度…' : '尚未取得额度数据'),
+      node('div', 'account-note', instance.loading ? t('dashboard.fetching-official-quota') : t('dashboard.no-quota-data-yet')),
     );
   if (instance.error || instance.stale)
     card.append(
       node(
         'div',
         'account-note error-note',
-        instance.error || (instance.quota ? '上次读数已过期，等待刷新' : '暂未连接'),
+        diagnosticText(instance.error) || (instance.quota ? t('dashboard.last-reading-expired-refresh-pending') : t('dashboard.disconnected')),
       ),
     );
   const foot = node('div', 'account-footer'),
-    focus = node('button', '', instance.running ? '定位窗口' : '查看账本');
+    focus = node('button', '', instance.running ? t('dashboard.find-window') : t('dashboard.view-ledger'));
   focus.addEventListener('click', () => {
     if (instance.running) void call('focus', instance.id);
     else {
@@ -471,8 +499,8 @@ function accountCard(instance) {
       'span',
       '',
       instance.loading
-        ? '正在刷新…'
-        : `${instance.taskState === 'working' ? '● 工作中 · ' : ''}${instance.quota ? `更新于 ${new Date(instance.quota.capturedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : '等待连接'}`,
+        ? t('dashboard.refreshing')
+        : `${instance.taskState === 'working' ? t('dashboard.working') : ''}${instance.quota ? t('dashboard.updated-at', { 0: new Date(instance.quota.capturedAt).toLocaleTimeString(locale, { hour12: false }) }) : t('dashboard.waiting-to-connect')}`,
     ),
     focus,
   );
@@ -524,7 +552,7 @@ function renderAccounts(instances) {
     if (target.children[index] !== entry.card) target.insertBefore(entry.card, target.children[index] || null);
   }
   if (!instances.length && !target.children.length)
-    target.append(node('div', 'panel empty', '尚未发现数据目录，可以手动添加。'));
+    target.append(node('div', 'panel empty', t('dashboard.no-data-folders-found-add-one-manually')));
   // 刷新后按实例找回徽标，以当前悬停和焦点决定详情是否继续显示。
   if (hintKey) {
     const badge = accountCards.get(hintKey)?.card.querySelector('.reset-credits');
@@ -536,41 +564,47 @@ function renderAccounts(instances) {
 function renderOverview() {
   const instances = state.instances || [],
     today = state.today;
-  $('#connection').textContent =
-    `${instances.filter((i) => i.running).length} / ${instances.length} 实例在线`;
   $('#instance-count').textContent = instances.length;
   metrics($('#metrics'), [
     [
-      '今日本机用量',
+      t('dashboard.local-usage-today'),
       today ? compact(today.total) : '—',
-      today ? '已索引记录 · Tokens' : '正在读取本机记录',
+      today ? t('dashboard.indexed-records-tokens') : t('dashboard.reading-local-records'),
     ],
     [
-      '运行实例',
+      t('dashboard.running-instances'),
       `${instances.filter((i) => i.running).length} / ${instances.length}`,
-      '自动发现 · 独立目录',
+      t('dashboard.discovered-automatically-separate-folders'),
     ],
     [
-      '缓存命中',
+      t('dashboard.cache-hit-rate'),
       today?.input ? `${Math.round((today.cached / today.input) * 100)}%` : '—',
-      '缓存读取 / 全部输入',
+      t('dashboard.cache-reads-total-input'),
     ],
-    ['今日 API 参考费用', today?.total ? money(today.cost) : '—', pricingCoverage(today)],
+    [t('dashboard.est-api-cost-today'), today?.total ? money(today.cost) : '—', pricingCoverage(today)],
   ]);
   renderAccounts(instances);
   chart($('#overview-chart'), state.summary?.daily, 14);
+}
+
+// 侧栏连接数与索引状态跨页可见，独立于总览的图表和卡片更新。
+function renderMonitorStatus() {
+  const instances = state.instances || [];
+  $('#connection').textContent = t('dashboard.instances-online', {
+    0: instances.filter((i) => i.running).length, 1: instances.length,
+  });
   $('#updated').textContent = state.indexedAt
-    ? `索引更新 ${new Date(state.indexedAt).toLocaleTimeString()}`
-    : '正在准备统计记录';
+    ? t('dashboard.index-updated-at', { 0: new Date(state.indexedAt).toLocaleTimeString(locale) })
+    : t('dashboard.preparing-usage-statistics');
   const progress = state.progress || {};
   $('#index-state').textContent =
     state.indexError ||
     (progress.building && !progress.complete && progress.total
-      ? `正在建立本机账本 ${progress.done} / ${progress.total} · 账户额度可独立查看`
+      ? t('dashboard.indexing-local-records-account-quotas-are-available', { 0: progress.done, 1: progress.total })
       : progress.errors?.length
-        ? `${progress.errors.length} 份日志无法读取，可导出诊断查看`
+        ? t('dashboard.unreadable-logs-export-diagnostics-for-details', { 0: progress.errors.length })
         : '');
-  $('#index-state').hidden = activeTab === 'dragon-config' || !$('#index-state').textContent;
+  $('#index-state').hidden = ['dragon-config', 'changelog'].includes(activeTab) || !$('#index-state').textContent;
 }
 // 选择列表更新时保留用户的筛选，不把前台实例变化当作筛选切换。
 function updateSelect(selector, values, first) {
@@ -595,30 +629,43 @@ function syncCharacterDraft(previous, current) {
   syncSelects(field.parentElement);
 }
 
+// 开关控制整套飘雪资源的寿命，速度和样式在同一画布内更新。
+function applySnowSettings({ snowEnabled, snowSpeed, snowStyle }) {
+  if (snowEnabled) {
+    sidebarSnow ??= bindSidebarSnow($('.sidebar-snow'));
+    sidebarSnow?.configure(snowSpeed, snowStyle, dashboardVisible);
+  } else {
+    sidebarSnow?.destroy();
+    sidebarSnow = null;
+  }
+}
+
 // 桌面后台推送同步已保存的角色，表单中正在编辑的设置继续保留。
 function receive(next) {
   syncCharacterDraft(state?.settings, next.settings);
   state = { ...state, ...next };
-  renderOverview();
+  applySnowSettings(state.settings);
+  renderMonitorStatus();
+  if (activeTab === 'overview') renderOverview();
   renderRefresh();
   accountTests?.updateAccounts();
   if (activeTab === 'dragon-config') companionConfig.update(state.settings);
   updateSelect(
     '#filter-home',
     state.instances.map((i) => [i.id, instanceLabel(i, state.settings)]),
-    '全部实例',
+    t('ui.all-instances'),
   );
   updateSelect(
     '#filter-project',
     (state.projects || []).map((p) => [p, p.split('/').pop() || p]),
-    '全部项目',
+    t('ui.all-projects'),
   );
   updateSelect(
     '#filter-model',
     Object.keys(state.summary?.models || {})
       .sort()
-      .map((m) => [m, m]),
-    '全部模型',
+      .map((m) => [m, modelLabel(m)]),
+    t('ui.all-models'),
   );
   if (activeTab === 'usage' && !reportLoading && reportKey() !== report?.revision) void loadReport();
 }
@@ -631,17 +678,17 @@ function reportKey() {
 // 筛选面板只是草稿；按钮标记仅由已经提交的条件决定。
 function updateFilterButton() {
   const count = Object.values(filter).filter((value) => value !== '' && value !== undefined).length;
-  $('#filter-button-label').textContent = count ? '筛选 · 已启用' : '筛选';
+  $('#filter-button-label').textContent = count ? t('dashboard.filters-active') : t('ui.filters');
   $('#toggle-filter').classList.toggle('active', count > 0);
 }
 // 刷新结果区分失败、退避与成功；数值未变化时仍显示本次读取时间。
 function refreshText(result) {
   if (result.running) {
-    const accounts = result.accountsPending ? `正在刷新 ${result.success + result.failed} / ${result.total} 个账户` : '账户查询已结束';
-    return `${accounts} · ${result.indexPending ? '正在更新本机账本…' : '本机账本读取已结束'}`;
+    const accounts = result.accountsPending ? t('dashboard.refreshing-accounts', { 0: result.success + result.failed, 1: result.total }) : t('dashboard.account-lookup-complete');
+    return `${accounts} · ${result.indexPending ? t('dashboard.updating-local-ledger') : t('dashboard.local-ledger-read-complete')}`;
   }
   if (!result.finishedAt) return '';
-  return `${new Date(result.finishedAt).toLocaleTimeString('zh-CN', { hour12: false })} · ${result.success} 个账户已更新${result.failed ? `，${result.failed} 个失败` : ''}${result.skipped ? `，${result.skipped} 个限流待重试` : ''} · ${result.indexError || (result.scanErrors ? `账本已更新，${result.scanErrors} 份日志读取失败` : '本机账本已更新')}`;
+  return t('dashboard.accounts-refreshed', { 0: new Date(result.finishedAt).toLocaleTimeString(locale, { hour12: false }), 1: result.success, 2: result.failed ? t('dashboard.failed', { 0: result.failed }) : '', 3: result.skipped ? t('dashboard.rate-limited', { 0: result.skipped }) : '', 4: result.indexError || (result.scanErrors ? t('dashboard.ledger-updated-unreadable-logs', { 0: result.scanErrors }) : t('dashboard.local-ledger-updated')) });
 }
 // 手动刷新期间禁用重复请求，菜单发起的同一轮刷新也同步到界面。
 function renderRefresh() {
@@ -649,7 +696,7 @@ function renderRefresh() {
   const busy = refreshing || result?.running;
   $('#refresh').disabled = !!busy;
   $('#refresh').setAttribute('aria-busy', String(!!busy));
-  $('#refresh-label').textContent = busy ? '正在刷新…' : '刷新账户';
+  $('#refresh-label').textContent = busy ? t('dashboard.refreshing') : t('ui.refresh-accounts');
   $('#refresh-status').hidden = !result;
   $('#refresh-status').textContent = result ? refreshText(result) : '';
 }
@@ -728,14 +775,14 @@ function subtree(thread, children) {
 function renderReport() {
   if (!report) return;
   metrics($('#usage-metrics'), [
-    ['本机 Tokens', compact(report.total), `${report.requests.toLocaleString()} 条请求 / 增量记录`],
+    [t('dashboard.local-tokens'), compact(report.total), t('dashboard.requests-incremental-records', { 0: report.requests.toLocaleString(locale) })],
     [
-      '输入 Tokens',
+      t('dashboard.input-tokens'),
       compact(report.input),
-      `输出 ${compact(report.output)} · 缓存 ${compact(report.cached)}`,
+      t('dashboard.output-cached', { 0: compact(report.output), 1: compact(report.cached) }),
     ],
-    ['推理 Tokens', compact(report.reasoning), '包含在输出中，不重复累加'],
-    ['API 参考费用', report.total ? money(report.cost) : '—', pricingCoverage(report)],
+    [t('dashboard.reasoning-tokens'), compact(report.reasoning), t('dashboard.included-in-output')],
+    [t('dashboard.estimated-api-cost'), report.total ? money(report.cost) : '—', pricingCoverage(report)],
   ]);
   renderPricingDetails();
   renderActivity();
@@ -748,7 +795,7 @@ function renderReport() {
       labels = node('div'),
       track = node('div', 'track'),
       fill = node('div', 'fill');
-    labels.append(node('span', '', model), node('span', '', compact(count)));
+    labels.append(node('span', '', modelLabel(model)), node('span', '', compact(count)));
     fill.style.width = `${(count / Math.max(report.total, 1)) * 100}%`;
     track.append(fill);
     row.append(labels, track);
@@ -759,24 +806,24 @@ function renderReport() {
 // 缺价明细沿用账本筛选，并保留完整模型名、Token 数和用量日期。
 function renderPricingDetails() {
   const descriptions = {
-    'auto-review': '自动审核缺少适用的 API 单价',
-    'missing-model': '日志未记录模型',
-    'missing-price': '缺少模型单价',
-    'price-period': '该日期缺少适用价格',
-    'tier-price': '该运行速度缺少适用价格',
+    'auto-review': t('dashboard.no-api-price-for-auto-review'),
+    'missing-model': t('dashboard.model-missing-from-the-log'),
+    'missing-price': t('dashboard.no-model-price'),
+    'price-period': t('dashboard.no-price-for-this-date'),
+    'tier-price': t('dashboard.no-price-for-this-speed-tier'),
   };
   const details = $('#pricing-details');
   details.hidden = !report.unpriced.length;
   const rows = document.createDocumentFragment();
   for (const entry of report.unpriced) {
     const row = node('tr');
-    const model = node('td', '', entry.model || '未知模型');
+    const model = node('td', '', modelLabel(entry.model));
     model.title = model.textContent;
     row.append(
       model,
       node('td', '', descriptions[entry.reason]),
-      node('td', 'numeric', entry.tokens.toLocaleString('zh-CN')),
-      node('td', '', entry.firstDay === entry.lastDay ? entry.firstDay : `${entry.firstDay} 至 ${entry.lastDay}`),
+      node('td', 'numeric', entry.tokens.toLocaleString(locale)),
+      node('td', '', entry.firstDay === entry.lastDay ? entry.firstDay : t('dashboard.to', { 0: entry.firstDay, 1: entry.lastDay })),
     );
     rows.append(row);
   }
@@ -801,46 +848,53 @@ function renderThreads() {
   const pages = Math.max(1, Math.ceil(threads.length / THREAD_PAGE_SIZE));
   threadPage = Math.max(1, Math.min(threadPage, pages));
   const start = (threadPage - 1) * THREAD_PAGE_SIZE;
-  for (const t of threads.slice(start, start + THREAD_PAGE_SIZE)) {
+  for (const thread of threads.slice(start, start + THREAD_PAGE_SIZE)) {
     const row = node('tr'),
-      name = node('td', '', `${t.parent ? '↳ ' : ''}${t.project.split('/').pop() || '未记录项目'}`);
-    name.title = t.project;
-    name.append(node('small', 'thread-sub', t.thread.slice(0, 18)));
+      name = node('td', '', `${thread.parent ? '↳ ' : ''}${thread.project.split('/').pop() || t('dashboard.unknown-project')}`);
+    name.title = thread.project;
+    name.append(node('small', 'thread-sub', thread.thread.slice(0, 18)));
     // 同一会话可能同时有已估算与未估算的请求，金额只代表已覆盖部分。
-    const cost = node('td', '', t.pricedTokens ? t.cost.toFixed(4) : '未定价');
-    if (t.pricedTokens > 0 && t.pricedTokens < t.tokens)
-      cost.append(node('small', 'thread-sub', '部分估算'));
+    const cost = node('td', '', thread.pricedTokens ? thread.cost.toFixed(4) : t('dashboard.unpriced'));
+    if (thread.pricedTokens > 0 && thread.pricedTokens < thread.tokens)
+      cost.append(node('small', 'thread-sub', t('dashboard.partial-estimate')));
     row.append(
       name,
       node(
         'td',
         '',
         instanceLabel(
-          state.instances.find((i) => i.id === t.home) || { name: '历史实例' },
+          state.instances.find((i) => i.id === thread.home) || { name: t('dashboard.historical-instance') },
           state.settings,
         ),
       ),
-      node('td', '', t.source),
-      node('td', '', compact(t.tokens)),
-      node('td', '', compact(subtree(t, threadChildren))),
+      node('td', '', usageSourceLabel(thread.source)),
+      node('td', '', compact(thread.tokens)),
+      node('td', '', compact(subtree(thread, threadChildren))),
       cost,
-      node('td', '', new Date(t.lastAt).toLocaleDateString('zh-CN')),
+      node('td', '', new Date(thread.lastAt).toLocaleDateString(locale)),
     );
     body.append(row);
   }
   if (!threads.length) {
     const row = node('tr');
-    const empty = node('td', 'empty', '没有匹配的会话');
+    const empty = node('td', 'empty', t('dashboard.no-matching-sessions'));
     empty.colSpan = 7;
     row.append(empty);
     body.append(row);
   }
   $('#row-count').textContent =
-    `共 ${threads.length} 个会话 · 每页 ${THREAD_PAGE_SIZE} 条${threads.length ? ` · 当前 ${start + 1}–${Math.min(start + THREAD_PAGE_SIZE, threads.length)} 条` : ''}`;
+    t('dashboard.sessions-per-page', { 0: threads.length, 1: THREAD_PAGE_SIZE, 2: threads.length ? t('dashboard.showing', { 0: start + 1, 1: Math.min(start + THREAD_PAGE_SIZE, threads.length) }) : '' });
   $('#thread-page').textContent = `${threadPage} / ${pages}`;
   $('#threads-prev').disabled = threadPage <= 1;
   $('#threads-next').disabled = threadPage >= pages;
 }
+// 关闭飘雪后保留上次选项，保存前只改变表单可用状态。
+function syncSnowControls(form) {
+  const disabled = !form.elements.snowEnabled.checked;
+  form.elements.snowSpeed.disabled = disabled;
+  form.elements.snowStyle.disabled = disabled;
+}
+
 // 表单草稿与已保存设置分离，试听不会提前保存。
 function fillSettings(settings) {
   draft = structuredClone(settings);
@@ -850,27 +904,30 @@ function fillSettings(settings) {
     const field = form.elements.namedItem(key);
     if (!field) continue;
     if (field.type === 'checkbox') field.checked = value;
+    else if (key === 'bubbleTemplate' && value === DEFAULT_BUBBLE_TEMPLATE)
+      field.value = t('bubble.default-template');
     else if (typeof value !== 'object') field.value = value;
   }
   updateSelect(
     '#selected-home',
     state.instances.map((i) => [i.home, instanceLabel(i, state.settings)]),
-    state.nativeDesktop ? '自动跟随前台实例' : '自动选择实例',
+    state.nativeDesktop ? t('ui.follow-the-active-instance') : t('dashboard.select-instance-automatically'),
   );
   form.elements.selectedHome.value = draft.selectedHome;
+  syncSnowControls(form);
   form.elements.scale.value = appearance?.scale || 1;
   form.elements.snapEnabled.checked = appearance?.snapEnabled ?? true;
   $('#scale-label').textContent = `${Math.round(form.elements.scale.value * 100)}%`;
   $('#permission-status').textContent = state.screenPermission
-    ? '已获得窗口信息权限。'
-    : '跟随异常时可检查权限，统计功能仍可使用。';
+    ? t('dashboard.window-information-access-granted')
+    : t('dashboard.check-window-permissions-if-following-fails-usage');
   if (activeTab === 'settings' && activeSettingsTab === 'sound') renderSoundSettings();
   if (state.startupSupported) void refreshStartupStatus();
   renderInstanceSettings();
   renderPrices();
   syncSelects(form);
   for (const range of form.querySelectorAll('input[type=range]')) updateRange(range);
-  $('#dirty-hint').textContent = '更改将在保存后生效';
+  $('#dirty-hint').textContent = t('ui.changes-take-effect-when-saved');
   $('#dirty-hint').dataset.dirty = 'false';
 }
 // 启动状态单独读取，查看设置不会更改系统登录项。
@@ -887,6 +944,8 @@ function readDraft() {
     if (!field) continue;
     if (field.type === 'checkbox') draft[key] = field.checked;
     else if (field.type === 'number' || field.type === 'range') draft[key] = Number(field.value);
+    else if (key === 'bubbleTemplate' && field.value === t('bubble.default-template'))
+      draft[key] = DEFAULT_BUBBLE_TEMPLATE;
     else draft[key] = field.value;
   }
   return draft;
@@ -898,7 +957,8 @@ function renderSoundSettings() {
   const files = soundLibrary.files, ids = new Set(files.map((file) => file.id));
   destroySelects(box);
   box.replaceChildren();
-  for (const [key, label] of Object.entries(names)) {
+  for (const [key, labelKey] of Object.entries(names)) {
+    const label = t(labelKey);
     const row = node('div', 'sound-row'),
       slider = node('input'),
       value = node('output', 'sound-value');
@@ -907,7 +967,7 @@ function renderSoundSettings() {
     slider.max = '1';
     slider.step = '.05';
     slider.value = draft.eventVolumes[key];
-    slider.setAttribute('aria-label', `${label}音量`);
+    slider.setAttribute('aria-label', t('dashboard.volume', { 0: label }));
     value.textContent = `${Math.round(Number(slider.value) * 100)}%`;
     slider.oninput = () => {
       draft.eventVolumes[key] = Number(slider.value);
@@ -916,22 +976,22 @@ function renderSoundSettings() {
     updateRange(slider);
     const selection = node('select'), selectedId = eventAudioId(key, draft);
     selection.id = `event-audio-${key}`;
-    selection.setAttribute('aria-label', `${label}音效`);
+    selection.setAttribute('aria-label', t('dashboard.sound', { 0: label }));
     for (const file of files) {
       const option = new Option(file.label, file.id);
       option.disabled = file.available === false;
       selection.add(option);
     }
     if (!ids.has(selectedId))
-      selection.add(new Option('未找到的导入片段', selectedId));
+      selection.add(new Option(t('dashboard.imported-clip-missing'), selectedId));
     selection.value = selectedId;
     selection.onchange = () => {
       draft.eventSounds[key] = selection.value;
       markDirty();
     };
-    const preview = node('button', '', '试听');
+    const preview = node('button', '', t('dashboard.preview'));
     preview.type = 'button';
-    preview.setAttribute('aria-label', `试听${label}音效`);
+    preview.setAttribute('aria-label', t('dashboard.preview-sound', { 0: label }));
     preview.setAttribute('aria-pressed', 'false');
     preview.onclick = () => void soundLibrary.preview(preview, key);
     row.append(node('span', '', label), selection, slider, value, preview);
@@ -943,15 +1003,15 @@ function renderSoundSettings() {
 // 检查结果同时用于首次进入和离线修复完成后的界面反馈。
 function showAudioStatus(status) {
   $('#audio-library-status').textContent = status.complete
-    ? `${status.bundled ? '应用已内置原声音效' : '本机原声音效已就绪'}，${status.total} 段均可离线播放。`
-    : `已就绪 ${status.installed} / ${status.total} 段，可以修复缺失的原声。`;
+    ? t('dashboard.all-clips-are-available-offline', { 0: status.bundled ? t('dashboard.built-in-sounds-included') : t('dashboard.local-built-in-sounds-ready'), 1: status.total })
+    : t('dashboard.clips-ready-repair-to-restore-the-missing', { 0: status.installed, 1: status.total });
 }
 
 // 首次或重新打开声音页时核对磁盘上的原声。
 async function refreshAudioStatus() {
   try {
     showAudioStatus(await call('audio-status'));
-  } catch { $('#audio-library-status').textContent = '读取原声音效状态失败。'; }
+  } catch { $('#audio-library-status').textContent = t('dashboard.couldn-t-read-the-built-in-sound'); }
 }
 // 别名和显示隐藏仅属于龙娘，不改变 Cockpit 的实例注册表。
 function renderInstanceSettings() {
@@ -961,11 +1021,11 @@ function renderInstanceSettings() {
     const row = node('div', 'instance-setting'),
       label = node('div', '', instanceLabel(i, state.settings)),
       input = node('input'),
-      hide = node('button', '', '隐藏');
+      hide = node('button', '', t('dashboard.hide'));
     label.append(node('small', '', i.home));
     input.value = draft.aliases[i.home] || '';
-    input.placeholder = '自定义别名';
-    input.setAttribute('aria-label', `${i.name}别名`);
+    input.placeholder = t('dashboard.custom-alias');
+    input.setAttribute('aria-label', t('dashboard.alias-for', { 0: instanceLabel(i, state.settings) }));
     input.oninput = () => {
       draft.aliases[i.home] = input.value;
       markDirty();
@@ -980,12 +1040,12 @@ function renderInstanceSettings() {
     box.append(row);
   }
   if (draft.hiddenHomes.length) {
-    const reset = node('button', '', '恢复隐藏实例');
+    const reset = node('button', '', t('dashboard.restore-hidden-instances'));
     reset.type = 'button';
     reset.onclick = () => {
       draft.hiddenHomes = [];
       markDirty();
-      toast('保存后重新发现隐藏实例');
+      toast(t('dashboard.hidden-instances-will-appear-after-saving'));
     };
     // 恢复操作与标题里的「添加目录」共用偏好设置的操作列。
     const actions = node('div', 'setting-control');
@@ -999,7 +1059,7 @@ function renderPrices() {
   box.replaceChildren();
   for (const [model, p] of Object.entries(draft.prices)) {
     const row = node('div', 'price-item'),
-      remove = node('button', '', '移除');
+      remove = node('button', '', t('dashboard.remove'));
     remove.type = 'button';
     remove.onclick = () => {
       delete draft.prices[model];
@@ -1010,7 +1070,7 @@ function renderPrices() {
     const actions = node('div', 'setting-control');
     actions.append(remove);
     row.append(
-      node('span', '', `${model} · 输入 ${p.input} / 缓存 ${p.cached} / 输出 ${p.output}`),
+      node('span', '', t('dashboard.input-cache-output', { 0: model, 1: p.input, 2: p.cached, 3: p.output })),
       actions,
     );
     box.append(row);
@@ -1024,22 +1084,66 @@ function action(id, callback) {
       .catch(() => {}),
   );
 }
+// 静态文字与自定义下拉框在同一轮切换，其他设置保持现有草稿。
+function renderLanguage() {
+  applyFormats();
+  translateDocument();
+  $('#price-date').textContent = t('dashboard.built-in-rates-verified-on', { 0: PRICE_DATE });
+  const field = $('#character-id');
+  const selection = field.value;
+  field.replaceChildren(...CHARACTERS.map(({ id, name }) => new Option(name, id)));
+  if (selection) field.value = selection;
+  if (state.startupSupported && !state.nativeDesktop)
+    $('#startup-description').textContent = t('dashboard.after-login-dragongirl-waits-for-codex-cli');
+  renderPageHeader();
+  syncSelects();
+}
+
+// 保存语言后更新各个页面及其缓存，下一次打开时仍沿用同一选择。
+function changeLanguage(language) {
+  if (language.locale === locale) return;
+  closeSelects();
+  useLanguage(language);
+  accountCards.clear();
+  $('#accounts').replaceChildren();
+  renderLanguage();
+  receive(state);
+  updateFilterButton();
+  if (report) renderReport();
+  if (activeTab === 'changelog') changelog.render();
+  paintUpdate();
+  accountTests.translate();
+  companionConfig.translate();
+  if (draft && activeSettingsTab === 'sound') {
+    soundLibrary.renderCatalog();
+    void refreshAudioStatus();
+  }
+}
+
 // 初始化事件只注册一次，后续实时推送不重建导航监听。
 async function start() {
-  // 价格核对日期取自内置价目表，随规则更新自动反映到偏好设置。
-  $('#price-date').textContent = `内置费率核对于 ${PRICE_DATE}。`;
-  // 偏好设置和角色切换菜单共用同一份内置角色列表。
-  $('#character-id').replaceChildren(...CHARACTERS.map(({ id, name }) => new Option(name, id)));
-  enhanceSelects();
+  // 先订阅再取快照，初始化期间发生的显示或隐藏事件优先。
+  const stopVisibility = bridge.onDashboardVisibility(visible => {
+    dashboardVisible = visible;
+    if (state) applySnowSettings(state.settings);
+  });
+  // 管理窗口关闭或重载时解除原生和画布订阅并释放像素缓冲。
+  window.addEventListener('pagehide', () => {
+    stopVisibility();
+    applySnowSettings({ snowEnabled: false });
+  }, { once: true });
   state = await call('snapshot');
+  dashboardVisible ??= state.dashboardVisible;
+  useLanguage(state.language);
+  $('#interface-language').replaceChildren(...state.languages.map(({ locale, name }) => new Option(name, locale)));
+  renderLanguage();
+  enhanceSelects();
   // 仅展示当前系统可执行的窗口跟随和启动选项。
   for (const row of document.querySelectorAll('[data-native-desktop]')) row.hidden = !state.nativeDesktop;
   $('#startup-setting').hidden = !state.startupSupported;
-  if (state.startupSupported && !state.nativeDesktop)
-    $('#startup-description').textContent = '登录后等待 Codex CLI 或 ChatGPT 桌面版。龙娘会静默出现，并留在独立桌面。';
-  // 共享侧栏读取实际运行版本，使五个页面上的显示一致。
   $('#app-version').textContent = `v${state.appVersion}`;
-  bindAppUpdates(bridge, call);
+  changelog = new ChangelogView($('#changelog'), state.appVersion, bridge.command);
+  paintUpdate = bindAppUpdates(bridge, call);
   soundLibrary = new SoundLibraryView({ call, importClip: bridge.importAudioClip, toast, engine: sound, settings: readDraft,
     change: () => { if (draft && activeTab === 'settings' && activeSettingsTab === 'sound') renderSoundSettings(); } });
   accountTests = new AccountTestsView({ call, toast, getState: () => state });
@@ -1065,6 +1169,7 @@ async function start() {
   appearance = state.appearance;
   receive(state);
   bridge.onMonitor(receive);
+  bridge.onLocale(changeLanguage);
   // 修复后的试听与角色播放同步恢复，设置草稿保持当前内容。
   bridge.onAudioReady((status) => {
     void sound.recheckLibrary();
@@ -1078,7 +1183,8 @@ async function start() {
     button.addEventListener('click', () => {
       const field = $('#bubble-template');
       const position = field.selectionStart;
-      field.setRangeText(`{${button.dataset.insert}}`, position, field.selectionEnd, 'end');
+      const key = locale === 'zh-CN' ? button.dataset.insertZh : button.dataset.insert;
+      field.setRangeText(`{${key}}`, position, field.selectionEnd, 'end');
       field.focus();
       markDirty();
     });
@@ -1095,7 +1201,7 @@ async function start() {
   action('#apply-filter', async () => {
     const next = currentFilter();
     if (next.from && next.to && next.from >= next.to) {
-      toast('开始日期不能晚于结束日期');
+      toast(t('dashboard.the-start-date-must-be-on-or'));
       return;
     }
     filter = next;
@@ -1167,6 +1273,7 @@ async function start() {
     });
   $('#settings-form').addEventListener('input', (event) => {
     markDirty();
+    if (event.target.name === 'snowEnabled') syncSnowControls(event.currentTarget);
     if (event.target.type === 'range') updateRange(event.target);
   });
   $('#settings-form').addEventListener('submit', async (event) => {
@@ -1179,8 +1286,11 @@ async function start() {
         snapEnabled: $('#settings-form').elements.snapEnabled.checked,
       });
       state.settings = settings;
+      applySnowSettings(settings);
+      // 让保存确认跟随新的语言，即使主进程的推送还在队列中。
+      if (settings.locale !== locale) changeLanguage(await call('interface-language'));
       fillSettings(settings);
-      toast('设置已保存');
+      toast(t('dashboard.settings-saved'));
     } catch {
     } finally {
       $('#save-settings').disabled = false;
@@ -1191,22 +1301,22 @@ async function start() {
     fillSettings(await call('default-settings'));
     replaceSettings = true;
     markDirty();
-    $('#dirty-hint').textContent = '已恢复默认草稿，保存后生效';
+    $('#dirty-hint').textContent = t('dashboard.defaults-restored-in-the-draft-save-to');
   });
   action('#permission', () => call('permission'));
   // 修复优先使用内置原声，缺少可用副本时才需要下载，并显示实际失败原因。
   action('#install-audio', async () => {
     const button = $('#install-audio');
     button.disabled = true;
-    button.textContent = '正在修复并校验…';
+    button.textContent = t('dashboard.repairing-and-verifying');
     try {
       await call('install-audio');
-      toast('九段原声音效已就绪');
+      toast(t('dashboard.all-nine-built-in-sounds-are-ready'));
     } catch (error) {
-      toast(error.message || '音效修复失败，请重试');
+      toast(error.message || t('dashboard.couldn-t-repair-sounds-try-again'));
     } finally {
       button.disabled = false;
-      button.textContent = '修复原声音效';
+      button.textContent = t('ui.repair-built-in-sounds');
     }
   });
   action('#import-character', async () => {
@@ -1214,13 +1324,13 @@ async function start() {
     if (name) {
       draft.characterAsset = name;
       markDirty();
-      toast('角色已导入，保存后应用');
+      toast(t('dashboard.companion-image-imported-save-to-apply'));
     }
   });
   action('#reset-character', () => {
     draft.characterAsset = '';
     markDirty();
-    toast('保存后使用所选内置角色');
+    toast(t('dashboard.save-to-use-the-selected-built-in'));
   });
   // 选择内置角色时取消自定义图片覆盖，仍由统一保存按钮提交外观设置。
   $('#character-id').addEventListener('change', () => {
@@ -1231,7 +1341,7 @@ async function start() {
     const model = $('#price-model').value.trim(),
       values = ['input', 'cached', 'output'].map((k) => $('#price-' + k).value);
     if (!model || values.some((v) => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) {
-      toast('请填写模型名及三项有效价格');
+      toast(t('dashboard.enter-a-model-name-and-three-valid'));
       return;
     }
     // 计算属性作为自有字段保存，模型名不能触发 __proto__ 的特殊赋值行为。
@@ -1261,8 +1371,8 @@ async function start() {
       fillSettings(clean);
       replaceSettings = true;
       markDirty();
-      toast('设置已载入草稿，检查后保存');
+      toast(t('dashboard.settings-loaded-into-the-draft-review-and'));
     }
   });
 }
-start().catch((error) => toast('界面初始化失败：' + error.message));
+start().catch((error) => toast(t('dashboard.couldn-t-initialize-the-interface') + error.message));

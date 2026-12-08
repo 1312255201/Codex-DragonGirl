@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 // 每种展示格式只缓存当前时区的 ICU 实例，切换时区时重新创建，日期和倒计时仍每次计算。
 export function formatterForZone(locale, options) {
   let zone, formatter;
@@ -22,7 +23,7 @@ export function dayKey(timestamp = Date.now(), timezone = 'Asia/Shanghai') {
 }
 // 迭代修正目标时区偏移，兼容夏令时下的自然日边界。
 export function midnight(day, timezone = 'Asia/Shanghai') {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('日期格式无效');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(t('time.invalid-date-format'));
   const target = Date.parse(day + 'T00:00:00Z');
   let time = target;
   const fmt = preciseDateTime(timezone);
@@ -45,11 +46,11 @@ export function nextDay(day) {
 // 重置时间沿用统计时区；跨日以月.日显示日期，未知或已到期时不推测下个周期。
 export function quotaResetTime(timestamp, timezone = 'Asia/Shanghai', now = Date.now()) {
   if (!Number.isFinite(timestamp) || timestamp <= 0)
-    return { text: '重置时间未知', title: '服务暂未提供此额度窗口的重置时间' };
+    return { text: t('time.reset-time-unknown'), title: t('time.the-service-did-not-provide-a-reset') };
   const parts = Object.fromEntries(resetDateTime(timezone).formatToParts(timestamp).map((part) => [part.type, part.value]));
   const clock = `${parts.hour}:${parts.minute}`;
-  const title = `${parts.year}-${parts.month}-${parts.day} ${clock} 重置（${timezone}）`;
-  if (timestamp <= now) return { text: '重置待刷新', title: `${title}；时间已到，等待最新额度` };
+  const title = t('time.resets-at-on', { 0: parts.year, 1: parts.month, 2: parts.day, 3: clock, 4: timezone });
+  if (timestamp <= now) return { text: t('time.reset-pending'), title: t('time.waiting-for-the-next-quota-reading', { 0: title }) };
   const date = dayKey(timestamp, timezone) === dayKey(now, timezone) ? '' : `${parts.month}.${parts.day} `;
-  return { text: `${date}${clock} 重置`, title };
+  return { text: t('time.resets-at', { 0: date, 1: clock }), title };
 }

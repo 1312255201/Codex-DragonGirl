@@ -1,3 +1,4 @@
+import { diagnosticText, t } from '../shared/i18n.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -106,7 +107,7 @@ export class StartupController {
       const previous = this.settings;
       const changed = next.startupMode !== previous.startupMode;
       if (changed && !this.app.isPackaged && !this.testMode)
-        throw new Error('自动启动需要使用安装包中的龙娘，开发模式不注册登录项。');
+        throw new Error(t('startup.automatic-startup-requires-an-installed-copy-of'));
       let configured = false, saved;
       try {
         if (changed && this.registerWithSystem) {
@@ -121,7 +122,7 @@ export class StartupController {
             this.config = await this.registration.configure(previous.startupMode, { force: true });
             await persist(previous);
           }
-          catch (rollback) { throw new Error(`${error.message}；启动方式恢复失败：${rollback.message}`); }
+          catch (rollback) { throw new Error(t('startup.could-not-restore-startup-mode', { 0: error.message, 1: rollback.message })); }
         }
         throw error;
       }
@@ -161,17 +162,17 @@ export class StartupController {
 
   // 设置页显示可执行的恢复办法，过期心跳不显示为已连接。
   snapshot() {
-    if (!this.capabilities.startupSupported) return { message: '需要时手动打开龙娘。' };
+    if (!this.capabilities.startupSupported) return { message: t('startup.open-dragongirl-manually-when-needed') };
     if (this.error) return { message: this.error, error: true };
-    if (!this.app.isPackaged && !this.testMode) return { message: '自动启动在安装包中生效，开发模式不注册登录项。' };
-    if (this.settings?.startupMode === 'manual') return { message: '需要时手动打开龙娘。' };
-    if (this.settings?.startupMode === 'login') return { message: '登录电脑后静默启动，可从托盘打开管理界面。' };
+    if (!this.app.isPackaged && !this.testMode) return { message: t('startup.automatic-startup-is-available-in-the-installed') };
+    if (this.settings?.startupMode === 'manual') return { message: t('startup.open-dragongirl-manually-when-needed') };
+    if (this.settings?.startupMode === 'login') return { message: t('startup.dragongirl-starts-quietly-at-login-open-the') };
     if (!freshStartupStatus(this.status, this.config?.revision) && Date.now() - this.configuredAt < 6000)
-      return { message: '正在连接启动助手…', pending: true };
+      return { message: t('startup.connecting-to-the-startup-helper'), pending: true };
     if (!freshStartupStatus(this.status, this.config?.revision))
-      return { message: '启动助手未连接；可切换为手动启动并保存，再重新启用联动。', error: true };
-    return { message: this.status.message || (this.status.phase === 'paused'
-      ? '本次已暂停，重新打开龙娘或重启 Codex 后恢复。'
-      : '联动已开启；退出龙娘后，本批 Codex 实例结束前不会自动重开。'), error: this.status.phase === 'error' };
+      return { message: t('startup.startup-helper-disconnected-save-with-manual-startup'), error: true };
+    return { message: diagnosticText(this.status.message) || (this.status.phase === 'paused'
+      ? t('startup.paused-until-you-reopen-dragongirl-or-restart')
+      : t('startup.integration-is-on-quitting-dragongirl-pauses-automatic')), error: this.status.phase === 'error' };
   }
 }

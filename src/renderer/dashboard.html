@@ -3,78 +3,93 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GPT龙娘 · 用量管理</title>
+    <title data-i18n="ui.gpt-dragongirl-usage-manager"></title>
     <link rel="stylesheet" href="dashboard.css" />
     <link rel="stylesheet" href="sound-library.css" />
     <link rel="stylesheet" href="account-tests.css" />
     <link rel="stylesheet" href="dragon-config.css" />
     <link rel="stylesheet" href="app-updates.css" />
+    <link rel="stylesheet" href="changelog.css" />
   </head>
   <body>
     <aside class="sidebar">
       <div class="brand">
-        <img class="brand-logo" src="../../assets/characters/codex-dragon-girl.png" alt="GPT龙娘 Logo" />
+        <img class="brand-logo" src="../../assets/characters/codex-dragon-girl.png" data-i18n-alt="ui.gpt-dragongirl-logo" />
         <!-- 侧栏由所有页面共用，版本号始终紧跟应用标题。 -->
         <div class="brand-copy">
-          <strong>GPT龙娘</strong>
+          <strong data-i18n="ui.gpt-dragongirl"></strong>
           <div class="brand-version-row"><span id="app-version"></span>
-            <button id="app-update-button" type="button" aria-label="查看软件更新" aria-haspopup="dialog" hidden>
+            <button id="app-update-button" type="button" data-i18n-aria-label="ui.view-software-update" aria-haspopup="dialog" hidden>
               <svg viewBox="1 1 14 14" aria-hidden="true"><path d="M8 2.5v7.2M4.8 6.6 8 9.8l3.2-3.2M3 11v2h10v-2"/></svg>
               <span id="app-update-badge"></span>
             </button>
           </div>
         </div>
+        <!-- 雪从侧栏顶部慢慢飘过头像与标题，在分隔线上积成一片。 -->
+        <canvas class="sidebar-snow" aria-hidden="true" hidden></canvas>
       </div>
-      <nav class="main-nav" aria-label="主导航">
+      <nav class="main-nav" data-i18n-aria-label="ui.main-navigation">
         <button data-tab="overview" class="selected" aria-current="page">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="4" y="4" width="6" height="6" rx="1.5" />
             <rect x="14" y="4" width="6" height="6" rx="1.5" />
             <rect x="4" y="14" width="6" height="6" rx="1.5" />
             <rect x="14" y="14" width="6" height="6" rx="1.5" /></svg
-          ><span>账户总览</span>
+          ><span data-i18n="ui.account-overview"></span>
         </button>
         <button data-tab="usage">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" /></svg
-          ><span>用量账本</span>
+          ><span data-i18n="ui.usage-ledger"></span>
         </button>
         <button data-tab="account-tests">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8" /></svg
-          ><span>账号测智</span>
+          ><span data-i18n="ui.account-tests"></span>
+        </button>
+        <button data-tab="dragon-config">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7.5 8.5C5.5 8 5 5.5 5 3c2.5 1 4.5 2.8 5 4.2M16.5 8.5C18.5 8 19 5.5 19 3c-2.5 1-4.5 2.8-5 4.2" />
+            <path d="M12 7c-4 0-7 3-7 6.5 0 4 3.4 6.5 7 6.5s7-2.5 7-6.5C19 10 16 7 12 7zM9 13v1m6-1v1" />
+          </svg><span data-i18n="ui.companion-setup"></span>
+        </button>
+        <button data-tab="changelog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 5V19M13 5h6m-6 7h6m-6 7h6" />
+            <path d="M6 2.5 8.5 5 6 7.5 3.5 5 6 2.5Zm0 7L8.5 12 6 14.5 3.5 12 6 9.5Zm0 7 2.5 2.5L6 21.5 3.5 19 6 16.5Z" />
+          </svg><span data-i18n="changelog.title"></span>
         </button>
         <button data-tab="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 7h16M4 17h16" />
             <circle cx="9" cy="7" r="3" />
             <circle cx="15" cy="17" r="3" /></svg
-          ><span>偏好设置</span>
-        </button>
-        <button data-tab="dragon-config">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7.5 8.5C5.5 8 5 5.5 5 3c2.5 1 4.5 2.8 5 4.2M16.5 8.5C18.5 8 19 5.5 19 3c-2.5 1-4.5 2.8-5 4.2" />
-            <path d="M12 7c-4 0-7 3-7 6.5 0 4 3.4 6.5 7 6.5s7-2.5 7-6.5C19 10 16 7 12 7zM9 13v1m6-1v1" />
-          </svg><span>陪伴配置</span>
+          ><span data-i18n="ui.system-settings"></span>
         </button>
       </nav>
     </aside>
     <main class="workspace">
       <header class="page-header">
         <div>
-          <h1 id="title">账户总览</h1>
-          <p id="subtitle">查看各个实例的额度与使用情况。</p>
+          <h1 id="title" data-i18n="ui.account-overview"></h1>
+          <p id="subtitle" data-i18n="ui.view-quota-and-usage-for-each-instance"></p>
         </div>
         <div class="header-actions">
-          <span id="connection" class="connection-state">正在发现实例</span>
+          <span id="connection" class="connection-state" data-i18n="ui.discovering-instances"></span>
           <button id="toggle-filter" aria-expanded="false" aria-controls="filter-panel" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>
-            <span id="filter-button-label">筛选</span>
+            <span id="filter-button-label" data-i18n="ui.filters"></span>
           </button>
           <div class="refresh-control"><button id="refresh" class="primary">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M18 17A7 7 0 0 1 6 18l-2-3" /></svg
-            ><span id="refresh-label">刷新账户</span>
+            ><span id="refresh-label" data-i18n="ui.refresh-accounts"></span>
           </button>
           <span id="refresh-status" class="hint" role="status" hidden></span></div>
+        </div>
+        <div class="changelog-actions" id="changelog-actions" hidden>
+          <button id="changelog-github" type="button">
+            <span data-i18n="changelog.github"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5m0-5-8 8m8 1v5H5V5h5" /></svg>
+          </button>
         </div>
       </header>
       <div id="toast" role="status" hidden></div>
@@ -85,28 +100,26 @@
             <div id="metrics" class="metrics"></div>
             <div class="section-heading">
               <div>
-                <h2>账户实例 <span id="instance-count" class="count-badge"></span></h2>
-                <p>每个数据目录独立统计，共享账户额度会单独标注。</p>
+                <h2><span data-i18n="ui.account-instances"></span> <span id="instance-count" class="count-badge"></span></h2>
+                <p data-i18n="ui.usage-is-tracked-per-data-folder-shared"></p>
               </div>
-              <button id="add-home">添加目录</button>
+              <button id="add-home" data-i18n="ui.add-folder"></button>
             </div>
             <div id="accounts" class="accounts"></div>
             <div class="overview-bottom">
               <article class="panel chart-panel">
                 <div class="panel-heading">
-                  <h2>本机用量走势</h2>
-                  <span class="hint">最近十四个记录日</span>
+                  <h2 data-i18n="ui.local-usage-trend"></h2>
+                  <span class="hint" data-i18n="ui.last-14-days-with-records"></span>
                 </div>
                 <div id="overview-chart" class="chart"></div>
               </article>
               <article class="panel scope-note">
                 <span class="note-symbol" aria-hidden="true">✦</span>
-                <h2>了解统计范围</h2>
-                <p>
-                  账户额度来自官方服务。本机账本统计当前目录中的记录，其他设备与云端任务可能不包含在内。
-                </p>
+                <h2 data-i18n="ui.about-these-figures"></h2>
+                <p data-i18n="ui.quotas-come-from-the-official-service-the"></p>
                 <button id="goto-usage" class="text-button">
-                  查看详细账本<span aria-hidden="true">→</span>
+                  <span data-i18n="ui.open-usage-ledger"></span><span aria-hidden="true">→</span>
                 </button>
               </article>
             </div>
@@ -114,114 +127,114 @@
           <section id="usage" class="view" hidden>
             <article id="filter-panel" class="panel filter-panel" hidden>
               <div class="panel-heading">
-                <h2>筛选记录</h2>
-                <div class="button-group"><button id="clear-filter">重置为全部</button>
-                <button id="apply-filter" class="primary">应用筛选</button></div>
+                <h2 data-i18n="ui.filter-records"></h2>
+                <div class="button-group"><button id="clear-filter" data-i18n="ui.reset-filters"></button>
+                <button id="apply-filter" class="primary" data-i18n="ui.apply-filters"></button></div>
               </div>
               <div class="filter-grid">
                 <div class="field">
-                  <label for="filter-home">实例</label
+                  <label for="filter-home" data-i18n="ui.instance"></label
                   ><select id="filter-home">
-                    <option value="">全部实例</option>
+                    <option value="" data-i18n="ui.all-instances"></option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="filter-model">模型</label
+                  <label for="filter-model" data-i18n="ui.model"></label
                   ><select id="filter-model">
-                    <option value="">全部模型</option>
+                    <option value="" data-i18n="ui.all-models"></option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="filter-source">来源</label
+                  <label for="filter-source" data-i18n="ui.source"></label
                   ><select id="filter-source">
-                    <option value="">全部来源</option>
-                    <option>主任务</option>
-                    <option>子代理</option>
-                    <option>自动审核</option>
+                    <option value="" data-i18n="ui.all-sources"></option>
+                    <option value="主任务" data-i18n="ui.main-task"></option>
+                    <option value="子代理" data-i18n="ui.subagent"></option>
+                    <option value="自动审核" data-i18n="ui.auto-review"></option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="filter-project">项目</label
+                  <label for="filter-project" data-i18n="ui.project"></label
                   ><select id="filter-project">
-                    <option value="">全部项目</option>
+                    <option value="" data-i18n="ui.all-projects"></option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="filter-tier">运行速度</label
+                  <label for="filter-tier" data-i18n="ui.speed-tier"></label
                   ><select id="filter-tier">
-                    <option value="">全部速度</option>
-                    <option value="default">标准</option>
-                    <option value="priority">快速</option>
-                    <option value="flex">弹性</option>
-                    <option value="ultrafast">极速</option>
-                    <option value="unknown">未记录</option>
+                    <option value="" data-i18n="ui.all-speeds"></option>
+                    <option value="default" data-i18n="ui.standard"></option>
+                    <option value="priority" data-i18n="ui.fast"></option>
+                    <option value="flex" data-i18n="ui.flex"></option>
+                    <option value="ultrafast" data-i18n="ui.ultra-fast"></option>
+                    <option value="unknown" data-i18n="ui.unrecorded"></option>
                   </select>
                 </div>
                 <div class="field date-range">
-                  <span class="field-label" id="date-range-label">日期范围</span>
+                  <span class="field-label" id="date-range-label" data-i18n="ui.date-range"></span>
                   <div>
-                    <input id="filter-from" type="date" aria-label="开始日期" /><span>至</span
-                    ><input id="filter-to" type="date" aria-label="结束日期" />
+                    <input id="filter-from" type="date" data-i18n-aria-label="ui.start-date" /><span data-i18n="ui.to"></span
+                    ><input id="filter-to" type="date" data-i18n-aria-label="ui.end-date" />
                   </div>
                 </div>
               </div>
               <div class="filter-footer">
-                <div class="quick-ranges" aria-label="快捷日期">
-                  <button data-range="today">今日</button><button data-range="7">近七天</button
-                  ><button data-range="30">近三十天</button><button data-range="month">本月</button
-                  ><button data-range="all" class="selected">全部</button>
+                <div class="quick-ranges" data-i18n-aria-label="ui.quick-date-ranges">
+                  <button data-range="today" data-i18n="ui.today"></button><button data-range="7" data-i18n="ui.last-7-days"></button
+                  ><button data-range="30" data-i18n="ui.last-30-days"></button><button data-range="month" data-i18n="ui.this-month"></button
+                  ><button data-range="all" class="selected" data-i18n="ui.all-time"></button>
                 </div>
               </div>
             </article>
             <div id="usage-metrics" class="metrics"></div>
             <article class="panel activity-panel">
               <div class="panel-heading">
-                <h2>Token 活动</h2>
+                <h2 data-i18n="ui.token-activity"></h2>
                 <div class="activity-controls">
-                  <select id="activity-year" aria-label="活动年份"></select>
-                  <div class="chart-modes" aria-label="统计方式">
-                    <button data-activity-mode="daily" aria-pressed="true" class="selected">每天</button>
-                    <button data-activity-mode="weekly" aria-pressed="false">每周</button>
-                    <button data-activity-mode="cumulative" aria-pressed="false">累计总量</button>
+                  <select id="activity-year" data-i18n-aria-label="ui.activity-year"></select>
+                  <div class="chart-modes" data-i18n-aria-label="ui.aggregation">
+                    <button data-activity-mode="daily" aria-pressed="true" class="selected" data-i18n="ui.daily"></button>
+                    <button data-activity-mode="weekly" aria-pressed="false" data-i18n="ui.weekly"></button>
+                    <button data-activity-mode="cumulative" aria-pressed="false" data-i18n="ui.cumulative"></button>
                   </div>
                 </div>
               </div>
               <div class="activity-scroll"><div id="usage-chart" class="activity-chart"></div></div>
               <div class="activity-footer"><span id="activity-summary" class="hint"></span>
-                <div class="activity-legend" aria-label="颜色越深表示用量越多">少
-                  <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>多
+                <div class="activity-legend" data-i18n-aria-label="ui.darker-colors-indicate-higher-usage"><span data-i18n="ui.less"></span>
+                  <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span data-i18n="ui.more"></span>
                 </div>
               </div>
             </article>
               <article class="panel">
-                <div class="panel-heading"><h2>模型分布</h2></div>
+                <div class="panel-heading"><h2 data-i18n="ui.usage-by-model"></h2></div>
                 <div id="model-bars"></div>
               </article>
             <article class="panel records-panel">
               <div class="panel-heading">
                 <div>
-                  <h2>会话明细</h2>
-                  <p class="hint">自身用量与子任务合计分别展示，费用仅供参考。</p>
+                  <h2 data-i18n="ui.session-details"></h2>
+                  <p class="hint" data-i18n="ui.each-session-shows-its-own-usage-and"></p>
                 </div>
                 <div class="records-actions"><input
                   id="thread-search"
                   type="search"
-                  placeholder="搜索项目或会话编号"
-                  aria-label="搜索会话"
+                  data-i18n-placeholder="ui.search-project-or-session-id"
+                  data-i18n-aria-label="ui.search-sessions"
                 />
-                <button id="export-csv">导出表格</button><button id="export-json">导出数据</button></div>
+                <button id="export-csv" data-i18n="ui.export-csv"></button><button id="export-json" data-i18n="ui.export-json"></button></div>
               </div>
               <div class="table-scroll">
                 <table>
                   <thead>
                     <tr>
-                      <th>项目与会话</th>
-                      <th>实例</th>
-                      <th>来源</th>
-                      <th class="numeric">自身用量</th>
-                      <th class="numeric">含子任务</th>
-                      <th class="numeric">费用（美元）</th>
-                      <th>最近活动</th>
+                      <th data-i18n="ui.project-and-session"></th>
+                      <th data-i18n="ui.instance"></th>
+                      <th data-i18n="ui.source"></th>
+                      <th class="numeric" data-i18n="ui.own-usage"></th>
+                      <th class="numeric" data-i18n="ui.with-subtasks"></th>
+                      <th class="numeric" data-i18n="ui.cost-usd"></th>
+                      <th data-i18n="ui.last-activity"></th>
                     </tr>
                   </thead>
                   <tbody id="thread-rows"></tbody>
@@ -229,21 +242,21 @@
               </div>
               <div class="table-pagination">
                 <p id="row-count" class="table-note" role="status"></p>
-                <div class="button-group" aria-label="会话分页">
-                  <button id="threads-prev">上一页</button><span id="thread-page" class="hint"></span><button id="threads-next">下一页</button>
+                <div class="button-group" data-i18n-aria-label="ui.session-pages">
+                  <button id="threads-prev" data-i18n="ui.previous-page"></button><span id="thread-page" class="hint"></span><button id="threads-next" data-i18n="ui.next-page"></button>
                 </div>
               </div>
             </article>
             <article id="pricing-details" class="panel" hidden>
-              <div class="panel-heading"><h2>未估算用量</h2></div>
+              <div class="panel-heading"><h2 data-i18n="ui.unpriced-usage"></h2></div>
               <div class="table-scroll">
-                <table aria-label="未估算用量明细">
+                <table data-i18n-aria-label="ui.unpriced-usage-details">
                   <thead>
                     <tr>
-                      <th scope="col">模型</th>
-                      <th scope="col">原因</th>
-                      <th scope="col" class="numeric">Tokens</th>
-                      <th scope="col">用量日期</th>
+                      <th scope="col" data-i18n="ui.model"></th>
+                      <th scope="col" data-i18n="ui.reason"></th>
+                      <th scope="col" class="numeric" data-i18n="ui.tokens"></th>
+                      <th scope="col" data-i18n="ui.usage-date"></th>
                     </tr>
                   </thead>
                   <tbody id="pricing-rows"></tbody>
@@ -253,94 +266,131 @@
           </section>
           <section id="account-tests" class="view" hidden>
             <div class="test-toolbar">
-              <nav class="test-tabs" aria-label="账号测智分类">
-                <button type="button" data-test-tab="new" class="selected" aria-current="page">新建测试</button>
-                <button type="button" data-test-tab="history">测试记录</button>
+              <nav class="test-tabs" data-i18n-aria-label="ui.account-test-views">
+                <button type="button" data-test-tab="new" class="selected" aria-current="page" data-i18n="ui.new-test"></button>
+                <button type="button" data-test-tab="history" data-i18n="ui.test-history"></button>
               </nav>
-              <button type="button" id="test-current" hidden>查看当前测试</button>
+              <button type="button" id="test-current" hidden data-i18n="ui.view-current-test"></button>
             </div>
             <div id="test-new">
               <article class="panel test-form-panel">
                 <form id="test-form">
                   <fieldset id="test-fields">
-                    <div class="field test-kind-field"><label for="test-kind">测试题目</label><select id="test-kind"><option value="pelican">鹈鹕动画</option><option value="custom">自定义提示词</option></select></div>
+                    <div class="field test-kind-field"><label for="test-kind" data-i18n="ui.test-prompt"></label><select id="test-kind"><option value="pelican" data-i18n="ui.pelican-animation"></option><option value="custom" data-i18n="ui.custom-prompt"></option></select></div>
                     <div class="field test-account-field">
-                      <div class="test-field-heading"><label for="test-account-search">测试账号 <span id="test-selection-count" class="hint">0 / 0</span></label><button type="button" id="test-select-all" class="test-small-button">全选</button></div>
-                      <input id="test-account-search" type="search" placeholder="搜索账户总览中的实例" />
+                      <div class="test-field-heading"><label for="test-account-search"><span data-i18n="ui.test-accounts"></span> <span id="test-selection-count" class="hint">0 / 0</span></label><button type="button" id="test-select-all" class="test-small-button" data-i18n="ui.select-all"></button></div>
+                      <input id="test-account-search" type="search" data-i18n-placeholder="ui.search-instances-from-account-overview" />
                       <div id="test-accounts" class="test-accounts"></div>
                     </div>
                     <div class="test-parameter-grid">
-                      <div class="field"><div class="test-field-heading"><label for="test-model">模型</label><button type="button" id="test-load-models" class="test-small-button">刷新模型</button></div><select id="test-model" disabled><option value="gpt-6.2-astra">GPT-6.2 Astra</option></select></div>
-                      <div class="field"><label for="test-effort">思考强度</label><select id="test-effort" disabled><option value="medium">中</option></select></div>
-                      <div class="field"><label for="test-concurrency">并发数</label><select id="test-concurrency"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+                      <div class="field"><div class="test-field-heading"><label for="test-model" data-i18n="ui.model"></label><button type="button" id="test-load-models" class="test-small-button" data-i18n="ui.refresh-models"></button></div><select id="test-model" disabled><option value="gpt-6.2-astra">GPT-6.2 Astra</option></select></div>
+                      <div class="field"><label for="test-effort" data-i18n="ui.reasoning-effort"></label><select id="test-effort" disabled><option value="medium" data-i18n="ui.medium"></option></select></div>
+                      <div class="field"><label for="test-concurrency" data-i18n="ui.concurrency"></label><select id="test-concurrency"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
                     </div>
                     <p id="test-model-status" class="test-error" role="status" hidden></p>
-                    <div class="field test-prompt-field"><div class="test-field-heading"><label for="test-prompt">提示词</label><button type="button" id="test-reset-prompt" class="test-small-button">恢复默认</button></div><textarea id="test-prompt" rows="5" maxlength="20000" required></textarea><span id="test-prompt-count" class="hint"></span></div>
+                    <div class="field test-prompt-field"><div class="test-field-heading"><label for="test-prompt" data-i18n="ui.prompt"></label><button type="button" id="test-reset-prompt" class="test-small-button" data-i18n="ui.restore-defaults"></button></div><textarea id="test-prompt" rows="5" maxlength="20000" required></textarea><span id="test-prompt-count" class="hint"></span></div>
                   </fieldset>
-                  <div class="test-start-row"><p class="hint">测试会消耗所选账号的额度。</p><button type="submit" id="test-start" class="primary" disabled>开始测试</button></div>
+                  <div class="test-start-row"><p class="hint" data-i18n="ui.running-a-test-uses-quota-from-the"></p><button type="submit" id="test-start" class="primary" disabled data-i18n="ui.start-test"></button></div>
                 </form>
               </article>
             </div>
             <div id="test-history" hidden>
-              <div class="test-history-toolbar"><h2>测试记录</h2><button type="button" id="test-refresh-history">刷新记录</button></div>
+              <div class="test-history-toolbar"><h2 data-i18n="ui.test-history"></h2><button type="button" id="test-refresh-history" data-i18n="ui.refresh-history"></button></div>
               <div id="test-history-list"></div>
-              <div class="test-history-pagination"><button type="button" id="test-history-prev">上一页</button><span id="test-history-page" class="hint"></span><button type="button" id="test-history-next">下一页</button></div>
+              <div class="test-history-pagination"><button type="button" id="test-history-prev" data-i18n="ui.previous-page"></button><span id="test-history-page" class="hint"></span><button type="button" id="test-history-next" data-i18n="ui.next-page"></button></div>
             </div>
             <article id="test-detail" class="test-detail" hidden>
-              <div class="test-detail-navigation"><button type="button" id="test-back-history">返回测试记录</button><div class="button-group"><button type="button" id="test-export-run">导出记录</button><button type="button" id="test-cancel" hidden>停止测试</button></div></div>
+              <div class="test-detail-navigation"><button type="button" id="test-back-history" data-i18n="ui.back-to-history"></button><div class="button-group"><button type="button" id="test-export-run" data-i18n="ui.export-run"></button><button type="button" id="test-cancel" hidden data-i18n="ui.stop-test"></button></div></div>
               <section class="panel test-detail-summary">
-                <div class="test-detail-heading"><div><h2 id="test-detail-title"></h2><p id="test-detail-meta" class="hint"></p></div><span id="test-detail-status" class="test-run-count" role="status" aria-label="测试完成进度"></span></div>
-                <div class="test-saved-prompt"><h3>提示词</h3><p id="test-detail-prompt"></p></div>
+                <div class="test-detail-heading"><div><h2 id="test-detail-title"></h2><p id="test-detail-meta" class="hint"></p></div><span id="test-detail-status" class="test-run-count" role="status" data-i18n-aria-label="ui.test-progress"></span></div>
+                <div class="test-saved-prompt"><h3 data-i18n="ui.prompt"></h3><p id="test-detail-prompt"></p></div>
               </section>
               <div id="test-results" class="test-results"></div>
             </article>
           </section>
           <section id="settings" class="view" hidden>
-            <nav class="settings-nav" aria-label="设置分类">
-              <button type="button" data-settings-tab="appearance" class="selected" aria-current="page">
-                外观</button
-              ><button type="button" data-settings-tab="sound">声音</button
-              ><button type="button" data-settings-tab="bubble">气泡</button
-              ><button type="button" data-settings-tab="statistics">统计</button
-              ><button type="button" data-settings-tab="instances">实例</button
-              ><button type="button" data-settings-tab="data">数据</button>
+            <nav class="settings-nav" data-i18n-aria-label="ui.settings-sections">
+              <button type="button" data-settings-tab="appearance" class="selected" aria-current="page" data-i18n="ui.appearance"></button
+              ><button type="button" data-settings-tab="sound" data-i18n="ui.sound"></button
+              ><button type="button" data-settings-tab="bubble" data-i18n="ui.bubble"></button
+              ><button type="button" data-settings-tab="statistics" data-i18n="ui.statistics"></button
+              ><button type="button" data-settings-tab="instances" data-i18n="ui.instance"></button
+              ><button type="button" data-settings-tab="data" data-i18n="ui.data"></button>
             </nav>
             <form id="settings-form">
               <section class="settings-pane" data-settings-pane="appearance">
                 <article class="panel settings-panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>外观与跟随</h2>
-                      <p>调整龙娘的显示方式、大小与交互。</p>
+                      <h2 data-i18n="ui.appearance-following"></h2>
+                      <p data-i18n="ui.change-how-dragongirl-looks-and-behaves-on"></p>
+                    </div>
+                  </div>
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <label for="interface-language" data-i18n="language.title"></label>
+                      <p data-i18n="language.description"></p>
+                    </div>
+                    <div class="setting-control">
+                      <select name="locale" id="interface-language"></select>
+                    </div>
+                  </div>
+                  <!-- 飘雪偏好沿用外观表单的草稿、保存和恢复默认流程。 -->
+                  <div class="setting-row">
+                    <div class="setting-copy"><label for="snow-enabled" data-i18n="snow.enabled"></label></div>
+                    <div class="setting-control">
+                      <input id="snow-enabled" name="snowEnabled" type="checkbox" class="switch" role="switch" />
+                    </div>
+                  </div>
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <label for="snow-speed" data-i18n="snow.speed"></label>
+                      <p id="snow-speed-hint" data-i18n="snow.speed-hint"></p>
+                    </div>
+                    <div class="setting-control">
+                      <select id="snow-speed" name="snowSpeed" aria-describedby="snow-speed-hint">
+                        <option value="slow" data-i18n="snow.slow"></option>
+                        <option value="normal" data-i18n="snow.normal"></option>
+                        <option value="fast" data-i18n="snow.fast"></option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="setting-row">
+                    <div class="setting-copy"><label for="snow-style" data-i18n="snow.style"></label></div>
+                    <div class="setting-control">
+                      <select id="snow-style" name="snowStyle">
+                        <option value="dots" data-i18n="snow.dots"></option>
+                        <option value="crystals" data-i18n="snow.crystals"></option>
+                      </select>
                     </div>
                   </div>
                   <div class="setting-row" data-native-desktop>
                     <div class="setting-copy">
-                      <label for="display-mode">显示方式</label>
-                      <p>跟随应用窗口，或固定在桌面上。</p>
+                      <label for="display-mode" data-i18n="ui.display-mode"></label>
+                      <p data-i18n="ui.follow-an-application-window-or-stay-on"></p>
                     </div>
                     <div class="setting-control">
                       <select name="mode" id="display-mode">
-                        <option value="follow">跟随应用窗口</option>
-                        <option value="desktop">独立桌面</option>
+                        <option value="follow" data-i18n="ui.follow-application-window"></option>
+                        <option value="desktop" data-i18n="ui.standalone-desktop"></option>
                       </select>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="selected-home">关联实例</label>
-                      <p>决定主龙娘展示哪个实例的数据。</p>
+                      <label for="selected-home" data-i18n="ui.linked-instance"></label>
+                      <p data-i18n="ui.choose-which-instance-the-main-companion-displays"></p>
                     </div>
                     <div class="setting-control">
                       <select name="selectedHome" id="selected-home">
-                        <option value="">自动跟随前台实例</option>
+                        <option value="" data-i18n="ui.follow-the-active-instance"></option>
                       </select>
                     </div>
                   </div>
                   <div class="setting-row" data-native-desktop>
                     <div class="setting-copy">
-                      <label for="multiple-pets">多实例角色</label>
-                      <p>为每个运行实例显示一只龙娘。</p>
+                      <label for="multiple-pets" data-i18n="ui.companion-per-instance"></label>
+                      <p data-i18n="ui.show-a-companion-for-each-running-instance"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -355,8 +405,8 @@
                   <!-- 额度开关复用外观设置的通用表单保存流程。 -->
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="show-pro-five-hour-quota">显示 Pro 的 5 小时额度</label>
-                      <p id="pro-five-hour-quota-hint">Pro 仅有周额度时，在气泡中多显示一行，进度与周额度一致。</p>
+                      <label for="show-pro-five-hour-quota" data-i18n="ui.show-pro-s-5-hour-quota"></label>
+                      <p id="pro-five-hour-quota-hint" data-i18n="ui.when-pro-reports-only-a-weekly-quota"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -371,8 +421,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="character-scale">角色大小</label>
-                      <p>调整角色尺寸，气泡文字大小保持不变。</p>
+                      <label for="character-scale" data-i18n="ui.companion-size"></label>
+                      <p data-i18n="ui.resize-the-companion-and-keep-the-bubble"></p>
                     </div>
                     <div class="setting-control range-control">
                       <input
@@ -388,8 +438,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="snap-enabled">贴边吸附</label>
-                      <p>拖动后自动吸附到附近的屏幕边缘。</p>
+                      <label for="snap-enabled" data-i18n="ui.snap-to-edges"></label>
+                      <p data-i18n="ui.snap-to-a-nearby-screen-edge-after"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -403,8 +453,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="character-auto-flip">自动朝向</label>
-                      <p>拖到左右半边，松手后平滑转向内侧；跟随时按宿主窗口判断。</p>
+                      <label for="character-auto-flip" data-i18n="ui.auto-facing"></label>
+                      <p data-i18n="ui.face-inward-after-dragging-in-follow-mode"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -418,8 +468,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="character-flip">手动翻转</label>
-                      <p>反转当前朝向，关闭自动朝向后保持固定方向。</p>
+                      <label for="character-flip" data-i18n="ui.flip-manually"></label>
+                      <p data-i18n="ui.reverse-the-current-direction-turn-off-auto"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -433,8 +483,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="character-motion">动画反馈</label>
-                      <p>点击时按压回弹，视线转动时身体轻微跟随。</p>
+                      <label for="character-motion" data-i18n="ui.motion-feedback"></label>
+                      <p data-i18n="ui.make-the-companion-spring-back-on-click"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -448,8 +498,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="eye-tracking">眼睛跟随</label>
-                      <p>内置角色的眼睛会跟随鼠标，龙娘的身体也会轻轻配合。</p>
+                      <label for="eye-tracking" data-i18n="ui.eye-tracking"></label>
+                      <p data-i18n="ui.built-in-companions-follow-the-pointer-with"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -463,8 +513,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="natural-blink">自然眨眼</label>
-                      <p>内置角色不定时轻眨双眼，快速闭合后自然睁开。</p>
+                      <label for="natural-blink" data-i18n="ui.natural-blinking"></label>
+                      <p data-i18n="ui.built-in-companions-gently-blink-from-time"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -478,8 +528,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="dynamic-expressions">动态表情</label>
-                      <p>轻点角色或主任务完成时显示开心表情，主任务失败时显示失败表情。</p>
+                      <label for="dynamic-expressions" data-i18n="ui.animated-expressions"></label>
+                      <p data-i18n="ui.show-a-happy-expression-on-click-or"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -493,22 +543,22 @@
                   </div>
                   <div class="setting-row" id="startup-setting">
                     <div class="setting-copy">
-                      <label for="startup-mode">启动方式</label>
-                      <p id="startup-description">随 Codex 启动时自动出现，完全退出 Codex 后收起；自动启动不弹管理窗口。</p>
+                      <label for="startup-mode" data-i18n="ui.startup-mode"></label>
+                      <p id="startup-description" data-i18n="ui.follow-codex-to-show-dragongirl-when-it"></p>
                       <p id="startup-status" role="status"></p>
                     </div>
                     <div class="setting-control">
                       <select id="startup-mode" name="startupMode">
-                        <option value="manual">手动启动</option>
-                        <option value="login">登录电脑时启动</option>
-                        <option value="codex">随 Codex 启动</option>
+                        <option value="manual" data-i18n="ui.start-manually"></option>
+                        <option value="login" data-i18n="ui.start-at-login"></option>
+                        <option value="codex" data-i18n="ui.start-with-codex"></option>
                       </select>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="character-id">内置角色</label>
-                      <p>龙娘可点击发饰切换；也可使用右键菜单。</p>
+                      <label for="character-id" data-i18n="ui.built-in-companion"></label>
+                      <p data-i18n="ui.click-dragongirl-s-hair-ornament-or-use"></p>
                     </div>
                     <div class="setting-control">
                       <select id="character-id" name="characterId"></select>
@@ -516,21 +566,21 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <span class="setting-label">自定义角色图片</span>
-                      <p>选择带透明背景的角色图片。</p>
+                      <span class="setting-label" data-i18n="ui.custom-companion-image"></span>
+                      <p data-i18n="ui.choose-a-character-image-with-a-transparent"></p>
                     </div>
                     <div class="setting-control button-group">
-                      <button type="button" id="import-character">导入图片</button
-                      ><button type="button" id="reset-character">使用内置角色</button>
+                      <button type="button" id="import-character" data-i18n="ui.import-image"></button
+                      ><button type="button" id="reset-character" data-i18n="ui.use-built-in-companion"></button>
                     </div>
                   </div>
                   <div class="setting-row" data-native-desktop>
                     <div class="setting-copy">
-                      <span class="setting-label">窗口权限</span>
-                      <p id="permission-status">窗口跟随需要读取应用窗口信息。</p>
+                      <span class="setting-label" data-i18n="ui.window-permissions"></span>
+                      <p id="permission-status" data-i18n="ui.following-an-application-requires-access-to-its"></p>
                     </div>
                     <div class="setting-control">
-                      <button type="button" id="permission">检查窗口权限</button>
+                      <button type="button" id="permission" data-i18n="ui.check-window-permissions"></button>
                     </div>
                   </div>
                 </article>
@@ -539,13 +589,13 @@
                 <article class="panel settings-panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>声音</h2>
+                      <h2 data-i18n="ui.sound"></h2>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="sound-enabled">启用音效</label>
-                      <p>点击角色或收到提醒时播放声音。</p>
+                      <label for="sound-enabled" data-i18n="ui.enable-sound"></label>
+                      <p data-i18n="ui.play-sounds-on-interaction-and-alerts"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -559,8 +609,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="sound-volume">总音量</label>
-                      <p>统一控制所有音效的播放音量。</p>
+                      <label for="sound-volume" data-i18n="ui.master-volume"></label>
+                      <p data-i18n="ui.set-the-playback-volume-for-all-sounds"></p>
                     </div>
                     <div class="setting-control range-control">
                       <input
@@ -576,44 +626,44 @@
                 </article>
                 <article class="panel settings-panel">
                   <div class="panel-heading">
-                    <div><h2>音效库</h2><p>从本地音频裁剪片段，供任意事件使用。</p></div>
+                    <div><h2 data-i18n="ui.sound-library"></h2><p data-i18n="ui.trim-local-audio-clips-to-use-for"></p></div>
                     <div class="setting-control">
-                      <button id="import-audio" type="button" class="primary">导入音效</button>
+                      <button id="import-audio" type="button" class="primary" data-i18n="ui.import-sound"></button>
                     </div>
                   </div>
                   <details class="sound-catalog" id="sound-catalog">
                     <summary>
                       <span class="sound-catalog-marker" aria-hidden="true"></span>
-                      <span class="sound-catalog-label">浏览全部音效</span>
+                      <span class="sound-catalog-label" data-i18n="ui.browse-all-sounds"></span>
                       <span id="sound-library-count"></span>
                     </summary>
-                    <ul id="sound-library-list" aria-label="音效库"></ul>
+                    <ul id="sound-library-list" data-i18n-aria-label="ui.sound-library"></ul>
                   </details>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <span class="setting-label">内置原声</span>
-                      <p id="audio-library-status" role="status">正在检查本机原声音效库…</p>
+                      <span class="setting-label" data-i18n="ui.built-in-sounds"></span>
+                      <p id="audio-library-status" role="status" data-i18n="ui.checking-the-built-in-sound-library"></p>
                     </div>
                     <div class="setting-control">
-                      <button id="install-audio" type="button">修复原声音效</button>
+                      <button id="install-audio" type="button" data-i18n="ui.repair-built-in-sounds"></button>
                     </div>
                   </div>
                 </article>
                 <article class="panel">
                   <div class="panel-heading">
-                    <div><h2>事件音效</h2><p>为每个事件选择声音和音量，保存后生效。</p></div>
+                    <div><h2 data-i18n="ui.event-sounds"></h2><p data-i18n="ui.choose-a-sound-and-volume-for-each"></p></div>
                   </div>
                   <div class="sound-table-heading">
-                    <span>事件</span><span>音效</span><span>音量</span><span></span><span>操作</span>
+                    <span data-i18n="ui.event"></span><span data-i18n="ui.sound-2"></span><span data-i18n="ui.volume"></span><span></span><span data-i18n="ui.actions"></span>
                   </div>
                   <div id="sound-rows" class="sound-rows"></div>
                 </article>
                 <article class="panel settings-panel">
-                  <div class="panel-heading"><h2>通知与免打扰</h2></div>
+                  <div class="panel-heading"><h2 data-i18n="ui.notifications-quiet-hours"></h2></div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="system-notifications">系统通知</label>
-                      <p>在任务结束或额度不足时显示通知。</p>
+                      <label for="system-notifications" data-i18n="ui.system-notifications"></label>
+                      <p data-i18n="ui.notify-when-tasks-finish-or-quota-runs"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -627,19 +677,19 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="task-check-seconds">任务提醒检查间隔</label>
-                      <p>可设为 2–60 秒，独立于用量统计。</p>
+                      <label for="task-check-seconds" data-i18n="ui.task-alert-check-interval"></label>
+                      <p data-i18n="ui.checks-every-2-60-seconds-independently-of"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input id="task-check-seconds" name="taskCheckSeconds" type="number" min="2" max="60" step="any" /><span
-                        >秒</span
+                         data-i18n="ui.sec"></span
                       >
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="subagent-notifications">子代理完成提醒</label>
-                      <p>逐个提示已完成的子代理，主任务优先。</p>
+                      <label for="subagent-notifications" data-i18n="ui.subagent-completion-alerts"></label>
+                      <p data-i18n="ui.show-a-separate-alert-for-each-completed"></p>
                     </div>
                     <div class="setting-control">
                       <input id="subagent-notifications" name="subagentNotifications" type="checkbox" class="switch" role="switch" />
@@ -647,16 +697,16 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <span class="setting-label">免打扰时段</span>
-                      <p>此时段内保持安静，留空表示关闭。</p>
+                      <span class="setting-label" data-i18n="ui.quiet-hours"></span>
+                      <p data-i18n="ui.mute-the-companion-during-these-hours-leave"></p>
                     </div>
                     <div class="setting-control time-range">
                       <div class="field">
-                        <label for="quiet-start">开始</label
+                        <label for="quiet-start" data-i18n="ui.start"></label
                         ><input id="quiet-start" name="quietStart" type="time" />
                       </div>
                       <div class="field">
-                        <label for="quiet-end">结束</label
+                        <label for="quiet-end" data-i18n="ui.end"></label
                         ><input id="quiet-end" name="quietEnd" type="time" />
                       </div>
                     </div>
@@ -667,14 +717,14 @@
                 <article class="panel settings-panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>气泡与提醒</h2>
-                      <p>选择需要关注的额度和用量。</p>
+                      <h2 data-i18n="ui.bubble-alerts"></h2>
+                      <p data-i18n="ui.choose-which-quota-and-usage-limits-to"></p>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="low-quota">低额度提醒</label>
-                      <p>剩余额度低于这个比例时提醒。</p>
+                      <label for="low-quota" data-i18n="ui.low-quota-alert"></label>
+                      <p data-i18n="ui.notify-when-the-remaining-quota-falls-below"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input id="low-quota" name="lowQuota" type="number" min="0" max="100" /><span
@@ -684,30 +734,28 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="token-budget">每日用量预算</label>
-                      <p>本机 Tokens 用量达到预算时提醒，填零关闭。</p>
+                      <label for="token-budget" data-i18n="ui.daily-token-budget"></label>
+                      <p data-i18n="ui.notify-when-local-token-usage-reaches-this"></p>
                     </div>
                     <div class="setting-control input-unit">
-                      <input id="token-budget" name="tokenBudget" type="number" min="0" /><span
-                        >Tokens</span
-                      >
+                      <input id="token-budget" name="tokenBudget" type="number" min="0" /><span data-i18n="ui.tokens"></span>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="cost-budget">每日费用预算</label>
-                      <p>参考费用达到预算时提醒，填零关闭。</p>
+                      <label for="cost-budget" data-i18n="ui.daily-cost-budget"></label>
+                      <p data-i18n="ui.notify-when-the-estimated-cost-reaches-this"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input id="cost-budget" name="costBudget" type="number" min="0" step="0.01" /><span
-                        >美元</span
+                         data-i18n="ui.usd"></span
                       >
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="bubble-seconds">气泡显示时长</label>
-                      <p>自动收起前的等待时间。</p>
+                      <label for="bubble-seconds" data-i18n="ui.bubble-duration"></label>
+                      <p data-i18n="ui.time-before-the-bubble-dismisses-itself"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input
@@ -716,13 +764,13 @@
                         type="number"
                         min="1"
                         max="120"
-                      /><span>秒</span>
+                      /><span data-i18n="ui.sec"></span>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="pinned-bubble">保持气泡显示</label>
-                      <p>开启后，气泡需要手动收起。</p>
+                      <label for="pinned-bubble" data-i18n="ui.keep-bubble-visible"></label>
+                      <p data-i18n="ui.dismiss-the-bubble-manually"></p>
                     </div>
                     <div class="setting-control">
                       <input
@@ -738,18 +786,18 @@
                 <article class="panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>气泡内容</h2>
-                      <p>编辑文字，点击下方按钮插入动态信息。</p>
+                      <h2 data-i18n="ui.bubble-content"></h2>
+                      <p data-i18n="ui.edit-the-text-or-use-the-buttons"></p>
                     </div>
                   </div>
-                  <label class="visually-hidden" for="bubble-template">气泡文字</label
+                  <label class="visually-hidden" for="bubble-template" data-i18n="ui.bubble-text"></label
                   ><textarea id="bubble-template" name="bubbleTemplate" rows="4"></textarea>
                   <div class="template-inserts">
-                    <span>插入信息</span><button type="button" data-insert="实例">实例名称</button
-                    ><button type="button" data-insert="套餐">当前套餐</button
-                    ><button type="button" data-insert="额度">剩余额度</button
-                    ><button type="button" data-insert="今日用量">今日用量</button
-                    ><button type="button" data-insert="任务状态">任务状态</button>
+                    <span data-i18n="ui.insert-field"></span><button type="button" data-insert="name" data-insert-zh="实例" data-i18n="ui.instance-name"></button
+                    ><button type="button" data-insert="plan" data-insert-zh="套餐" data-i18n="ui.current-plan"></button
+                    ><button type="button" data-insert="quota" data-insert-zh="额度" data-i18n="ui.remaining-quota"></button
+                    ><button type="button" data-insert="tokens" data-insert-zh="今日用量" data-i18n="ui.today-s-usage"></button
+                    ><button type="button" data-insert="status" data-insert-zh="任务状态" data-i18n="ui.task-status"></button>
                   </div>
                 </article>
               </section>
@@ -757,14 +805,14 @@
                 <article class="panel settings-panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>统计偏好</h2>
-                      <p>设置刷新频率、时间范围与显示单位。</p>
+                      <h2 data-i18n="ui.statistics-preferences"></h2>
+                      <p data-i18n="ui.set-refresh-intervals-the-reporting-time-zone"></p>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="refresh-seconds">账户刷新间隔</label>
-                      <p>定时查询各账户的真实额度。</p>
+                      <label for="refresh-seconds" data-i18n="ui.account-refresh-interval"></label>
+                      <p data-i18n="ui.how-often-to-fetch-quota-for-each"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input
@@ -773,51 +821,51 @@
                         type="number"
                         min="30"
                         max="3600"
-                      /><span>秒</span>
+                      /><span data-i18n="ui.sec"></span>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="scan-seconds">日志检查间隔</label>
-                      <p>只读取新增内容，不重复扫描历史。</p>
+                      <label for="scan-seconds" data-i18n="ui.log-check-interval"></label>
+                      <p data-i18n="ui.how-often-to-check-for-new-log"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input id="scan-seconds" name="scanSeconds" type="number" min="5" max="300" /><span
-                        >秒</span
+                         data-i18n="ui.sec"></span
                       >
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="timezone">账本时区</label>
-                      <p>每日统计以此时区的零点为边界。</p>
+                      <label for="timezone" data-i18n="ui.ledger-time-zone"></label>
+                      <p data-i18n="ui.daily-totals-start-at-midnight-in-this"></p>
                     </div>
                     <div class="setting-control">
                       <select name="timezone" id="timezone">
-                        <option value="Asia/Shanghai">北京时间</option>
-                        <option value="UTC">协调世界时</option>
-                        <option value="Asia/Tokyo">东京时间</option>
-                        <option value="America/Los_Angeles">洛杉矶时间</option>
-                        <option value="Europe/London">伦敦时间</option>
+                        <option value="Asia/Shanghai" data-i18n="ui.beijing"></option>
+                        <option value="UTC" data-i18n="ui.utc"></option>
+                        <option value="Asia/Tokyo" data-i18n="ui.tokyo"></option>
+                        <option value="America/Los_Angeles" data-i18n="ui.los-angeles"></option>
+                        <option value="Europe/London" data-i18n="ui.london"></option>
                       </select>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="currency">金额单位</label>
-                      <p>仅影响参考费用的显示。</p>
+                      <label for="currency" data-i18n="ui.currency"></label>
+                      <p data-i18n="ui.applies-to-estimated-costs"></p>
                     </div>
                     <div class="setting-control">
                       <select name="currency" id="currency">
-                        <option value="USD">美元</option>
-                        <option value="CNY">人民币</option>
+                        <option value="USD" data-i18n="ui.usd"></option>
+                        <option value="CNY" data-i18n="ui.chinese-yuan"></option>
                       </select>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="exchange-rate">参考汇率</label>
-                      <p>每一美元折合的人民币金额。</p>
+                      <label for="exchange-rate" data-i18n="ui.reference-exchange-rate"></label>
+                      <p data-i18n="ui.chinese-yuan-per-us-dollar"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input
@@ -826,13 +874,13 @@
                         type="number"
                         min="0.001"
                         step="0.001"
-                      /><span>元</span>
+                      /><span data-i18n="ui.cny"></span>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <label for="retention-days">明细保留时长</label>
-                      <p>填零表示永久保留本机账本。</p>
+                      <label for="retention-days" data-i18n="ui.record-retention"></label>
+                      <p data-i18n="ui.enter-0-to-keep-local-records-indefinitely"></p>
                     </div>
                     <div class="setting-control input-unit">
                       <input
@@ -841,63 +889,63 @@
                         type="number"
                         min="0"
                         max="3650"
-                      /><span>天</span>
+                      /><span data-i18n="ui.days"></span>
                     </div>
                   </div>
                 </article>
                 <article class="panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>自定义模型价格</h2>
-                      <p>单价单位为每百万 Tokens 的美元金额。</p>
+                      <h2 data-i18n="ui.custom-model-prices"></h2>
+                      <p data-i18n="ui.enter-prices-in-us-dollars-per-million"></p>
                     </div>
                   </div>
                   <div class="price-editor">
                     <div class="field span-two">
-                      <label for="price-model">模型名称</label
-                      ><input id="price-model" placeholder="填写实际模型名称" />
+                      <label for="price-model" data-i18n="ui.model-name"></label
+                      ><input id="price-model" data-i18n-placeholder="ui.enter-the-exact-model-name" />
                     </div>
                     <div class="field span-two">
-                      <label for="price-effective">生效日期</label
+                      <label for="price-effective" data-i18n="ui.effective-date"></label
                       ><input id="price-effective" type="date" />
                     </div>
                     <div class="field">
-                      <label for="price-input">输入单价</label
+                      <label for="price-input" data-i18n="ui.input-rate"></label
                       ><input id="price-input" type="number" min="0" step="0.01" placeholder="0.00" />
                     </div>
                     <div class="field">
-                      <label for="price-cached">缓存读取</label
+                      <label for="price-cached" data-i18n="ui.cache-read"></label
                       ><input id="price-cached" type="number" min="0" step="0.01" placeholder="0.00" />
                     </div>
                     <div class="field">
-                      <label for="price-output">输出单价</label
+                      <label for="price-output" data-i18n="ui.output-rate"></label
                       ><input id="price-output" type="number" min="0" step="0.01" placeholder="0.00" />
                     </div>
                     <div class="field">
-                      <label for="price-write">缓存写入</label
+                      <label for="price-write" data-i18n="ui.cache-write"></label
                       ><input
                         id="price-write"
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder="沿用输入单价"
+                        data-i18n-placeholder="ui.use-input-rate"
                       />
                     </div>
                     <div class="field">
-                      <label for="price-fast">快速模式倍率</label
+                      <label for="price-fast" data-i18n="ui.fast-mode-multiplier"></label
                       ><input id="price-fast" type="number" min="0" step="0.1" value="1" />
                     </div>
                     <div class="field">
-                      <label for="price-flex">弹性模式倍率</label
+                      <label for="price-flex" data-i18n="ui.flex-mode-multiplier"></label
                       ><input id="price-flex" type="number" min="0" step="0.1" value="1" />
                     </div>
                     <div class="setting-control price-submit span-two">
-                      <button type="button" id="save-price">添加或更新价格</button>
+                      <button type="button" id="save-price" data-i18n="ui.add-or-update-price"></button>
                     </div>
                   </div>
                   <div id="price-list"></div>
                   <p class="panel-note">
-                    内置费率按用量发生日期匹配，缺少费率的用量保留待估算。
+                    <span data-i18n="ui.built-in-rates-are-matched-by-usage"></span>
                     <span id="price-date"></span>
                   </p>
                 </article>
@@ -906,15 +954,15 @@
                 <article class="panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>实例管理</h2>
-                      <p>设置显示名称和可见性，不修改原应用的数据。</p>
+                      <h2 data-i18n="ui.manage-instances"></h2>
+                      <p data-i18n="ui.customize-display-names-and-visibility-source-data"></p>
                     </div>
                     <div class="setting-control">
-                      <button type="button" id="settings-add-home">添加目录</button>
+                      <button type="button" id="settings-add-home" data-i18n="ui.add-folder"></button>
                     </div>
                   </div>
                   <div class="instance-table-heading">
-                    <span>实例与目录</span><span>显示名称</span><span>操作</span>
+                    <span data-i18n="ui.instance-and-folder"></span><span data-i18n="ui.display-name"></span><span data-i18n="ui.actions"></span>
                   </div>
                   <div id="instance-settings"></div>
                 </article>
@@ -923,45 +971,45 @@
                 <article class="panel settings-panel">
                   <div class="panel-heading">
                     <div>
-                      <h2>数据与维护</h2>
-                      <p>管理龙娘自己的设置和本地账本。</p>
+                      <h2 data-i18n="ui.data-maintenance"></h2>
+                      <p data-i18n="ui.manage-dragongirl-settings-and-the-local-ledger"></p>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <span class="setting-label">设置文件</span>
-                      <p>导入的内容先进入草稿，保存后生效。</p>
+                      <span class="setting-label" data-i18n="ui.settings-file"></span>
+                      <p data-i18n="ui.imported-settings-become-a-draft-save-the"></p>
                     </div>
                     <div class="setting-control button-group">
-                      <button type="button" id="export-settings">导出设置</button
-                      ><button type="button" id="import-settings">导入设置</button>
+                      <button type="button" id="export-settings" data-i18n="ui.export-settings"></button
+                      ><button type="button" id="import-settings" data-i18n="ui.import-settings"></button>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <span class="setting-label">账本备份</span>
-                      <p>保存当前统计记录，便于后续恢复。</p>
+                      <span class="setting-label" data-i18n="ui.ledger-backup"></span>
+                      <p data-i18n="ui.save-current-usage-records-for-recovery"></p>
                     </div>
                     <div class="setting-control">
-                      <button type="button" id="backup">备份账本</button>
+                      <button type="button" id="backup" data-i18n="ui.back-up-ledger"></button>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <span class="setting-label">重建统计索引</span>
-                      <p>先备份，再根据原始日志重新统计。</p>
+                      <span class="setting-label" data-i18n="ui.rebuild-usage-index"></span>
+                      <p data-i18n="ui.back-up-the-database-then-rebuild-from"></p>
                     </div>
                     <div class="setting-control">
-                      <button type="button" id="rebuild">备份并重建</button>
+                      <button type="button" id="rebuild" data-i18n="ui.back-up-and-rebuild"></button>
                     </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
-                      <span class="setting-label">问题诊断</span>
-                      <p>导出连接与运行状态，不包含对话正文。</p>
+                      <span class="setting-label" data-i18n="ui.diagnostics"></span>
+                      <p data-i18n="ui.export-connection-and-runtime-status-without-conversation"></p>
                     </div>
                     <div class="setting-control">
-                      <button type="button" id="diagnostics">导出诊断</button>
+                      <button type="button" id="diagnostics" data-i18n="ui.export-diagnostics"></button>
                     </div>
                   </div>
                 </article>
@@ -969,37 +1017,38 @@
             </form>
           </section>
           <section id="dragon-config" class="view" aria-labelledby="title" hidden>
-            <div class="companion-chooser" id="companion-chooser" role="group" aria-label="切换桌面角色"></div>
+            <div class="companion-chooser" id="companion-chooser" role="group" data-i18n-aria-label="ui.switch-desktop-companion"></div>
             <!-- 两组部件卡围绕当前立绘，选项在下方展开。 -->
             <div class="dragon-wardrobe">
-              <div class="dragon-equipment" id="dragon-equipment-left" role="group" aria-label="左侧装备"></div>
+              <div class="dragon-equipment" id="dragon-equipment-left" role="group" data-i18n-aria-label="ui.left-accessories"></div>
               <figure class="dragon-preview">
-                <canvas id="dragon-config-portrait" role="img" aria-label="龙娘外观预览" width="1330" height="1182"></canvas>
+                <canvas id="dragon-config-portrait" role="img" data-i18n-aria-label="ui.dragongirl-preview" width="1330" height="1182"></canvas>
               </figure>
-              <div class="dragon-equipment" id="dragon-equipment-right" role="group" aria-label="右侧装备"></div>
+              <div class="dragon-equipment" id="dragon-equipment-right" role="group" data-i18n-aria-label="ui.right-accessories"></div>
             </div>
             <div class="dragon-gear-picker" hidden>
-              <button type="button" class="dragon-outfit-page" data-page="previous" aria-label="上一页服饰" title="上一页服饰" aria-controls="dragon-gear-options">
+              <button type="button" class="dragon-outfit-page" data-page="previous" data-i18n-aria-label="ui.previous-outfits" data-i18n-title="ui.previous-outfits" aria-controls="dragon-gear-options">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5" /></svg>
               </button>
               <div class="dragon-gear-options" id="dragon-gear-options" role="group"></div>
-              <button type="button" class="dragon-outfit-page" data-page="next" aria-label="下一页服饰" title="下一页服饰" aria-controls="dragon-gear-options">
+              <button type="button" class="dragon-outfit-page" data-page="next" data-i18n-aria-label="ui.next-outfits" data-i18n-title="ui.next-outfits" aria-controls="dragon-gear-options">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg>
               </button>
             </div>
+          </section>
+          <section id="changelog" class="view" aria-labelledby="title" hidden>
+            <ol class="release-timeline" id="release-timeline" role="list"></ol>
           </section>
           <footer class="page-footer"><span id="updated"></span></footer>
         </div>
       </div>
       <div class="save-bar" id="settings-save-bar" hidden>
         <div>
-          <span id="dirty-hint" role="status">更改将在保存后生效</span>
+          <span id="dirty-hint" role="status" data-i18n="ui.changes-take-effect-when-saved"></span>
           <div class="button-group">
-            <button type="button" id="reset-settings" class="text-button">恢复默认</button
-            ><button type="button" id="cancel-settings">取消修改</button
-            ><button type="submit" form="settings-form" id="save-settings" class="primary">
-              保存设置
-            </button>
+            <button type="button" id="reset-settings" class="text-button" data-i18n="ui.restore-defaults"></button
+            ><button type="button" id="cancel-settings" data-i18n="ui.discard-changes"></button
+            ><button type="submit" form="settings-form" id="save-settings" class="primary" data-i18n="ui.save-settings"></button>
           </div>
         </div>
       </div>
@@ -1009,66 +1058,88 @@
     <input id="audio-source-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff,.opus,.webm" hidden />
     <dialog id="audio-editor" class="sound-dialog" aria-labelledby="audio-editor-title">
       <header class="sound-dialog-head">
-        <h2 id="audio-editor-title">裁剪音效</h2>
-        <button id="audio-editor-close" type="button" aria-label="关闭裁剪器">×</button>
+        <h2 id="audio-editor-title" data-i18n="ui.trim-sound"></h2>
+        <button id="audio-editor-close" type="button" data-i18n-aria-label="ui.close-the-sound-editor">×</button>
       </header>
       <div class="sound-dialog-body">
-        <div class="wave-heading"><span>音频波形</span><output id="audio-selection-length" for="audio-start audio-end"></output></div>
+        <div class="wave-heading"><span data-i18n="ui.audio-waveform"></span><output id="audio-selection-length" for="audio-start audio-end"></output></div>
         <div id="audio-wave" class="audio-wave">
           <canvas aria-hidden="true"></canvas>
           <div class="wave-selection"></div>
-          <button type="button" class="wave-handle" data-edge="start" role="slider" aria-valuemin="0" aria-label="选区起点"></button>
-          <button type="button" class="wave-handle" data-edge="end" role="slider" aria-valuemin="0" aria-label="选区终点"></button>
+          <button type="button" class="wave-handle" data-edge="start" role="slider" aria-valuemin="0" data-i18n-aria-label="ui.selection-start"></button>
+          <button type="button" class="wave-handle" data-edge="end" role="slider" aria-valuemin="0" data-i18n-aria-label="ui.selection-end"></button>
           <div class="wave-playhead" hidden></div>
         </div>
         <div class="wave-ruler" aria-hidden="true"><span></span><span></span><span></span></div>
         <div class="clip-times">
-          <label>开始（秒）<input id="audio-start" type="number" min="0" step=".001" /></label>
-          <label>结束（秒）<input id="audio-end" type="number" min="0" step=".001" /></label>
+          <label><span data-i18n="ui.start-seconds"></span><input id="audio-start" type="number" min="0" step=".001" /></label>
+          <label><span data-i18n="ui.end-seconds"></span><input id="audio-end" type="number" min="0" step=".001" /></label>
         </div>
-        <label class="clip-name" for="audio-clip-name">音效名称</label>
+        <label class="clip-name" for="audio-clip-name" data-i18n="ui.sound-name"></label>
         <input id="audio-clip-name" type="text" maxlength="80" autocomplete="off" />
       </div>
       <footer class="sound-dialog-footer">
-        <button type="button" id="audio-preview">试听选区</button>
-        <div><button type="button" id="audio-cancel">取消</button>
-          <button type="button" id="audio-save" class="primary">保存到音效库</button></div>
+        <button type="button" id="audio-preview" data-i18n="ui.preview-selection"></button>
+        <div><button type="button" id="audio-cancel" data-i18n="ui.cancel"></button>
+          <button type="button" id="audio-save" class="primary" data-i18n="ui.save-to-sound-library"></button></div>
       </footer>
     </dialog>
     <dialog id="audio-rename" class="sound-dialog" aria-labelledby="audio-rename-title">
       <form method="dialog">
-        <div class="sound-dialog-body"><h2 id="audio-rename-title">重命名音效</h2>
-          <label class="clip-name" for="audio-new-name">音效名称</label>
+        <div class="sound-dialog-body"><h2 id="audio-rename-title" data-i18n="ui.rename-sound"></h2>
+          <label class="clip-name" for="audio-new-name" data-i18n="ui.sound-name"></label>
           <input type="text" id="audio-new-name" maxlength="80" required /></div>
-        <footer class="sound-dialog-footer"><button id="audio-rename-cancel" type="button">取消</button>
-          <button class="primary" type="submit">保存名称</button></footer>
+        <footer class="sound-dialog-footer"><button id="audio-rename-cancel" type="button" data-i18n="ui.cancel"></button>
+          <button class="primary" type="submit" data-i18n="ui.save-name"></button></footer>
       </form>
     </dialog>
     <dialog id="app-update-dialog" aria-labelledby="update-heading">
       <header class="update-hero">
         <div class="update-hero-copy">
-          <span class="update-kicker"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3.5-3.5L10 12l3.5-3.5M4 13v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2"/></svg>软件更新</span>
-          <h2 id="update-heading">发现新版本</h2>
+          <span class="update-kicker"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3.5-3.5L10 12l3.5-3.5M4 13v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2"/></svg><span data-i18n="ui.software-update"></span></span>
+          <h2 id="update-heading" data-i18n="ui.new-version-available"></h2>
           <div class="update-versions"><span id="update-current"></span>
             <span id="update-arrow" aria-hidden="true">→</span><strong id="update-next"></strong></div>
         </div>
         <div class="update-art" aria-hidden="true"><img src="../../assets/characters/codex-dragon-girl.png" alt="" /></div>
-        <button class="update-close" id="update-close" type="button" aria-label="关闭更新窗口" autofocus>
+        <button class="update-close" id="update-close" type="button" data-i18n-aria-label="ui.close-the-update-window" autofocus>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg></button>
       </header>
       <div class="update-body">
         <section>
-          <div class="update-section-heading"><h3>更新内容</h3><time id="update-date"></time></div>
+          <div class="update-section-heading"><h3 data-i18n="ui.what-s-new"></h3><time id="update-date"></time></div>
           <div id="update-notes" tabindex="0"></div>
         </section>
-        <progress id="update-progress" max="100" value="0" aria-label="更新下载进度" hidden></progress>
+        <progress id="update-progress" max="100" value="0" data-i18n-aria-label="ui.update-download-progress" hidden></progress>
         <p id="update-message" role="status" hidden></p>
       </div>
       <footer class="update-footer">
-        <button id="update-release" class="text-button" type="button">GitHub 发布页 <span aria-hidden="true">↗</span></button>
+        <button id="update-release" class="text-button" type="button"><span data-i18n="ui.github-release-page"></span> <span aria-hidden="true">↗</span></button>
         <button id="update-primary" class="primary" type="button"></button>
       </footer>
     </dialog>
+    <!-- 历史正文与版本号由本地语言包和已筛选的 GitHub 发布数据组成。 -->
+    <template id="release-card">
+      <li class="release-entry">
+        <time class="release-date"><strong></strong><small></small></time>
+        <span class="release-node" aria-hidden="true"></span>
+        <article class="release-card">
+          <div class="release-art" aria-hidden="true" hidden>
+            <img src="../../assets/characters/codex-dragon-girl.png" alt="" />
+          </div>
+          <div class="release-copy">
+            <div class="release-header"><span class="release-version"></span><span class="release-status"></span></div>
+            <h2></h2>
+            <div class="release-notes"></div>
+          </div>
+          <button class="release-link" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M13 5h6v6m0-6-8 8m-1-7H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4" />
+            </svg>
+          </button>
+        </article>
+      </li>
+    </template>
     <div id="chart-tooltip" class="chart-tooltip" role="tooltip" hidden></div>
     <script type="module" src="dashboard.js"></script>
   </body>

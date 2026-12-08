@@ -1,3 +1,4 @@
+import { localizedFields } from './i18n.js';
 import { DRAGON_HAIRSTYLES, dragonHairstyle } from './dragon-gear.js';
 import { maroGroomingPose } from './maro-outfits.js';
 
@@ -5,21 +6,21 @@ const ORIGIN = 'dragon://app/';
 
 // 内置角色以稳定编号区分；自定义图片仍独立保存，不覆盖任何内置原画。
 export const CHARACTERS = Object.freeze([
-  Object.freeze({
-    id: 'dragon', name: '龙娘', image: dragonHairstyle().image, avatar: 'assets/characters/avatars/dragon.webp',
-  }),
-  Object.freeze({
-    id: 'maro', name: '麻吕', image: 'assets/characters/maro/idle.png', avatar: 'assets/characters/avatars/maro.webp',
-  }),
+  {
+    id: 'dragon', name: 'ui.dragongirl', image: dragonHairstyle().image, avatar: 'assets/characters/avatars/dragon.webp',
+  },
+  {
+    id: 'maro', name: 'characters.maro', image: 'assets/characters/maro/idle.png', avatar: 'assets/characters/avatars/maro.webp',
+  },
   // 可可萝的眼区与表情沿用这张透明半身图的坐标。
-  Object.freeze({
-    id: 'kokkoro', name: '可可萝', image: 'assets/characters/kokkoro/idle.png', avatar: 'assets/characters/avatars/kokkoro.webp',
-  }),
+  {
+    id: 'kokkoro', name: 'characters.kokkoro', image: 'assets/characters/kokkoro/idle.png', avatar: 'assets/characters/avatars/kokkoro.webp',
+  },
   // 康娜的立绘与局部表情共用同一套透明半身坐标。
-  Object.freeze({
-    id: 'kanna', name: '康娜', image: 'assets/characters/kanna/idle.png', avatar: 'assets/characters/avatars/kanna.webp',
-  }),
-]);
+  {
+    id: 'kanna', name: 'characters.kanna', image: 'assets/characters/kanna/idle.png', avatar: 'assets/characters/avatars/kanna.webp',
+  },
+].map((character) => Object.freeze(localizedFields(character, 'name'))));
 export const DEFAULT_CHARACTER_ASSET = ORIGIN + CHARACTERS[0].image;
 export const MARO_ASSET = ORIGIN + CHARACTERS[1].image;
 export const KOKKORO_ASSET = ORIGIN + CHARACTERS[2].image;

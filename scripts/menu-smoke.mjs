@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { PRAYER_TEXT } from '../src/shared/dialogue.js';
+import { prayerText } from '../src/shared/dialogue.js';
 import { EYE_ARTWORK } from '../src/shared/gaze.js';
 
 const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -380,7 +380,7 @@ try {
   const message = bubble.locator('#message');
   await until(async () => {
     const partial = await message.textContent();
-    return partial.length >= 4 && partial.length < PRAYER_TEXT.length && PRAYER_TEXT.startsWith(partial);
+    return partial.length >= 4 && partial.length < prayerText().length && prayerText().startsWith(partial);
   }, '气泡没有从开头逐字打出祷文');
   // 实际采样两个同时渐显的字和遮罩中间状态，防止文字退回到逐字跳显。
   await until(() => message.evaluate((node) => {
@@ -440,7 +440,7 @@ try {
   await bubble.screenshot({ path: path.join(root, '.artifacts/prayer-typing.png'), omitBackground: true });
 
   // 让真实计时走到最后一个字；没有 Codex 宿主时仍完整打完并自动收势、关气泡。
-  await until(() => message.textContent().then((value) => value === PRAYER_TEXT), '祷文没有完整打完', 45000);
+  await until(() => message.textContent().then((value) => value === prayerText()), '祷文没有完整打完', 45000);
   await until(() => bubble.locator('body').getAttribute('data-typing').then((value) => value === null), '最后一个字渐显后没有结束打字');
   const prayerTypingMs = Date.now() - prayerStarted;
   assert.ok(prayerTypingMs >= 19500 && prayerTypingMs <= 22000, `默认祷文播放耗时 ${prayerTypingMs} ms，超出二十秒的验收范围`);
@@ -452,7 +452,7 @@ try {
   await application.evaluate(() => {
     globalThis.__dragonGirlTest.buildMenu().items.find((item) => item.label === '祈祷式编程').click();
   });
-  await until(() => message.textContent().then((value) => value.length > 0 && value.length < 30 && PRAYER_TEXT.startsWith(value)), '再次祈祷没有从头打字');
+  await until(() => message.textContent().then((value) => value.length > 0 && value.length < 30 && prayerText().startsWith(value)), '再次祈祷没有从头打字');
   // 先确认第二轮确实开始，再切换减少动态效果，验证飞行停止并保留静态光晕。
   await until(() => energy.isVisible(), '再次祈祷没有亮起光效');
   await page.emulateMedia({ reducedMotion: 'reduce' });

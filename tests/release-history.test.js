@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ReleaseHistory } from '../src/core/release-history.js';
+import { languageFor, languageOptions } from '../src/core/locales.js';
+import { normalizeSettings } from '../src/core/settings.js';
+import { defaultCatalog, diagnosticText, useLanguage, releaseTranslation, t } from '../src/shared/i18n.js';
+import { modelLabel, originLabel, instanceLabel, windowLabel } from '../src/shared/presentation.js';
+import { AlertTracker } from '../src/core/quota.js';
+import { rpcError } from '../src/core/rpc.js';
+import { RELEASE_DATES } from '../src/shared/release-dates.js';
+import { RELEASE_API, RELEASES_URL, releaseUrl } from '../src/shared/releases.js';
+
+// 六种语言都由目录发现，旧式下划线设置也会转换成标准标签。
+test('语言目录自动列出已安装语言并覆盖离线发布历史', () => {
+  const locales = new Set(languageOptions().map(({ locale }) => locale));
+  const titles = [
+    ['zh-CN', '更新日志'], ['en-US', 'Changelog'], ['zh-HK', '更新日誌'],
+    ['zh-TW', '更新日誌'], ['ja-JP', '更新履歴'], ['ko-KR', '변경 내역'],
+  ];
+  for (const [required] of titles) assert.ok(locales.has(required));
+  assert.equal(normalizeSettings().locale, 'zh-CN');
+  assert.equal(normalizeSettings({ locale: 'en_US' }).locale, 'en-US');
+  assert.equal(normalizeSettings({ locale: 'zh_HK' }).locale, 'zh-HK');
+  assert.equal(normalizeSettings({ locale: 'zh_TW' }).locale, 'zh-TW');
+  assert.equal(normalizeSettings({ locale: 'ja_JP' }).locale, 'ja-JP');
+  assert.equal(normalizeSettings({ locale: 'ko_KR' }).locale, 'ko-KR');
+  assert.equal(normalizeSettings({ locale: 'unknown' }).locale, 'zh-CN');
+  try {
+    for (const [locale, label] of titles) {
+      useLanguage(languageFor(locale));
+      assert.equal(t('changelog.title'), label);
+      for (const [version] of RELEASE_DATES) assert.ok(releaseTranslation(version).length > 1, version);
+    }
+  } finally {
+    useLanguage(languageFor('zh-CN'));
+  }
+});
+
+// 同一份旧缓存切换语言后立即按当前语言显示，账号别名保持用户输入。
+test('账户来源、限流诊断和额度提醒随界面语言变化', () => {
+  const error = rpcError({ code: 429 });
+  try {
+    for (const { locale } of languageOptions()) {
+      const language = languageFor(locale);
+      const { messages } = language.catalog;
+      useLanguage(language);
+      assert.equal(diagnosticText(error), messages['diagnostic.rate-limit']);
+      assert.equal(originLabel('默认目录'), messages['origin.default']);
+      assert.equal(modelLabel('未知模型'), messages['dashboard.unknown-model']);
+      const custom = { home: '/test', name: '默认 Codex' };
+      assert.equal(instanceLabel(custom, { aliases: { '/test': custom.name } }), custom.name);
+      const quota = { capturedAt: 100, buckets: [{ id: 'test', windows: [
+        { id: 'primary', label: '旧缓存', minutes: 300, remaining: 12, resetsAt: 200 },
+      ] }] };
+      assert.equal(new AlertTracker().evaluate('home', quota, 15, 100)[0].text,
+        t('quota.remaining-alert', { window: windowLabel(300), percent: 12 }));
+    }
+  } finally {
+    useLanguage(languageFor('zh-CN'));
+  }
+});
+
+// 自定义语言不完整时，单个无效的版本说明不会导致整页时间轴加载失败。
+test('版本说明缺失或结构无效时回落到原文', () => {
+  try {
+    for (const notes of [undefined, [], 'invalid', [null]]) {
+      useLanguage({ locale: 'en-US', catalog: { messages: {}, releases: { '1.9.0': notes } } });
+      assert.deepEqual(releaseTranslation('1.9.0'), defaultCatalog.releases['1.9.0']);
+    }
+  } finally {
+    useLanguage(languageFor('zh-CN'));
+  }
+});
+
+// 随包的译文必须覆盖同一组词条、版本和语录，并能代入原有变量。
+test('新语言目录完整保留词条、占位符与台词结构', () => {
+  const base = languageFor('en-US').catalog;
+  for (const { locale: tag } of languageOptions()) {
+    const { catalog } = languageFor(tag);
+    assert.deepEqual(Object.keys(catalog.messages).sort(), Object.keys(base.messages).sort(), tag);
+    for (const [key, source] of Object.entries(base.messages)) {
+      // 日期、百分比等格式参数的位置可调整，名称与数量必须一致。
+      const fields = (text) => (text.match(/\{[^{}\s]+\}/g) || []).map((field) =>
+        ({ '{套餐}': '{plan}', '{额度}': '{quota}', '{今日用量}': '{tokens}' })[field] || field).sort();
+      assert.ok(catalog.messages[key].trim(), `${tag} ${key}`);
+      assert.deepEqual(fields(catalog.messages[key]), fields(source), `${tag} ${key}`);
+    }
+    assert.deepEqual(Object.keys(catalog.releases).sort(), Object.keys(base.releases).sort(), tag);
+    for (const [version, notes] of Object.entries(base.releases))
+      assert.equal(catalog.releases[version].length, notes.length, `${tag} ${version}`);
+    for (const [character, groups] of Object.entries(base.dialogues))
+      for (const [kind, lines] of Object.entries(groups))
+        assert.equal(catalog.dialogues[character][kind].length, lines.length, `${tag} ${character} ${kind}`);
+  }
+});
+
+// 只读取正式版本，重复打开时共用请求，发布页地址始终由固定仓库生成。
+test('发布历史共用请求并忽略草稿、预发布和非法标签', async () => {
+  let requests = 0;
+  const official = { tag_name: 'v1.9.0', published_at: '2026-12-07T08:00:00Z', name: '1.9.0', body: '- Change' };
+  const history = new ReleaseHistory(async (url, options) => {
+    requests++;
+    assert.equal(url, RELEASE_API + '?per_page=12');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    return Response.json([official, { ...official, tag_name: 'v1.9.1', draft: true },
+      { ...official, tag_name: 'v1.9.2', prerelease: true }, { ...official, tag_name: 'https://example.org' }]);
+  });
+  try {
+    const first = history.read();
+    assert.equal(history.read(), first);
+    assert.deepEqual(await first, [{ tag: 'v1.9.0', version: '1.9.0',
+      published: official.published_at, title: official.name, notes: official.body }]);
+    assert.equal((await history.read()).length, 1);
+    assert.equal(requests, 1);
+    assert.equal(releaseUrl('v1.9.0'), RELEASES_URL + '/tag/v1.9.0');
+    assert.equal(releaseUrl('https://example.org'), RELEASES_URL);
+  } finally {
+    await history.stop();
+  }
+});

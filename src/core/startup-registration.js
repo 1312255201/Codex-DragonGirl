@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -75,7 +76,7 @@ export class StartupRegistration {
   validateLocation(mode) {
     if (mode !== 'manual' && this.platform === 'darwin'
       && (/^\/Volumes\//.test(this.executable) || this.executable.includes('/AppTranslocation/')))
-      throw new Error('请先把龙娘移入 Applications 并从那里打开，再开启自动启动。');
+      throw new Error(t('startup.move-app'));
   }
 
   // 内容相同的助手复用同一个文件，应用更新后旧助手读到新修订会自行结束。
@@ -90,7 +91,7 @@ export class StartupRegistration {
     try { await fs.writeFile(helper, bytes, { flag: 'wx', mode: 0o700 }); }
     catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      if (!(await fs.readFile(helper)).equals(bytes)) throw new Error('启动助手校验失败，请重新安装龙娘。');
+      if (!(await fs.readFile(helper)).equals(bytes)) throw new Error(t('startup.verify-helper'));
     }
     if (this.platform === 'darwin') await fs.chmod(helper, 0o700);
     return helper;
@@ -114,7 +115,7 @@ export class StartupRegistration {
       await fs.writeFile(this.plist, startupPlist(config.helper, this.configFile, config.mode), { mode: 0o600 });
       await this.run('/bin/launchctl', ['enable', `gui/${this.uid}/${LABEL}`]);
       await this.run('/bin/launchctl', ['bootstrap', `gui/${this.uid}`, this.plist]);
-      if (!(await this.loaded())) throw new Error('系统没有加载启动助手，请检查登录项设置。');
+      if (!(await this.loaded())) throw new Error(t('startup.load-helper'));
     } else if (this.platform === 'win32') {
       await this.run(config.helper, [config.mode === 'manual' ? '--disable' : '--enable']);
       if (config.mode !== 'manual') await this.launch(config.helper, []);
@@ -122,7 +123,7 @@ export class StartupRegistration {
       if (config.mode === 'manual') { await fs.rm(this.autostart, { force: true }); return; }
       await writeStartupFile(this.autostart, linuxAutostartEntry(config));
       if (config.mode === 'codex') await this.startWatcher(config);
-    } else throw new Error('当前系统不支持自动启动。');
+    } else throw new Error(t('startup.unsupported'));
   }
 
   // 桌面启动和手动恢复走同一个入口，Linux 参数保留已注册的修订号。
@@ -133,12 +134,12 @@ export class StartupRegistration {
 
   // 仅在用户保存启动方式或应用路径发生变化时重建注册，避免覆盖系统中的禁用选择。
   async configure(mode, { force = false } = {}) {
-    if (!['manual', 'login', 'codex'].includes(mode)) throw new Error('无效的启动方式');
+    if (!['manual', 'login', 'codex'].includes(mode)) throw new Error(t('startup.invalid-mode'));
     this.validateLocation(mode);
     let previous, recovered = false;
     try { previous = await this.current(); }
     catch (error) {
-      if (mode !== 'manual') throw new Error('启动配置无法读取，请先选择手动启动并保存，再重新开启联动。');
+      if (mode !== 'manual') throw new Error(t('startup.unreadable'));
       // 损坏配置保留备份，但不能阻止用户关闭已经注册的本产品登录项。
       await fs.copyFile(this.configFile, `${this.configFile}.recovered-${Date.now()}`);
       recovered = true;
@@ -159,8 +160,8 @@ export class StartupRegistration {
         const restored = previous || { ...next, mode: 'manual' };
         await writeStartupJson(this.configFile, restored);
         await this.register({ ...restored, helper });
-      } catch (rollback) { throw new Error(`自动启动设置失败：${error.message}；恢复失败：${rollback.message}`); }
-      throw new Error(`自动启动设置未生效：${error.message}`);
+      } catch (rollback) { throw new Error(t('startup.could-not-restore-startup-mode', { 0: error.message, 1: rollback.message })); }
+      throw new Error(t('startup.apply-error', { reason: error.message }));
     }
   }
 }

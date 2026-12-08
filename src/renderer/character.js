@@ -1,3 +1,5 @@
+import { t, useLanguage } from '../shared/i18n.js';
+import { translateDocument } from './i18n-dom.js';
 import { SoundEngine } from './audio.js';
 import { PressSpring } from '../shared/spring.js';
 import { imagePoint, opaqueAt } from '../shared/hit-test.js';
@@ -84,7 +86,7 @@ function buildAlphaMask(image) {
   const alpha = new Uint8Array(canvas.width * canvas.height);
   for (let index = 0; index < alpha.length; index += 1) alpha[index] = rgba[index * 4 + 3];
   if (!alpha.some((value) => value > 24) || !alpha.some((value) => value === 0))
-    throw new Error('素材必须同时包含可见像素和真实透明区域。');
+    throw new Error(t('character.image-must-contain-visible-pixels-and-a'));
   return { width: canvas.width, height: canvas.height, alpha };
 }
 
@@ -333,7 +335,7 @@ function displayPortrait({ raw, dressed }, model, { key, outfit, kanna, tone }) 
     image.setAttribute('aria-hidden', 'true');
   } else {
     const definition = characterByAsset(asset);
-    image.alt = definition ? `${definition.name}桌面角色` : '自定义桌面角色';
+    image.alt = definition ? t('character.desktop-companion', { 0: definition.name }) : t('character.custom-desktop-companion');
     image.draggable = false;
   }
   portraitSlot.replaceChildren(image);
@@ -401,7 +403,7 @@ function applyLayout(model) {
   if (model.appearance?.settings) sound.configure(model.appearance.settings);
   stage.dataset.status = model.appearance?.status || 'idle';
   const definition = characterByAsset(model.asset);
-  stage.setAttribute('aria-label', `${definition?.name || '桌面角色'}，可以拖动，轻点说话，右键切换角色`);
+  stage.setAttribute('aria-label', t('character.drag-to-move-click-to-talk-or', { 0: definition?.name || t('character.desktop-companion-2') }));
   const request = portraitRequest(model);
   if (paintedKey === request.key) assetLoading = null;
   else if (assetLoading?.key !== request.key) void loadPortrait(model, request);
@@ -566,6 +568,17 @@ async function showExpression(message) {
 // 命中图先于窗口 ready 信号建立，启动时也不会短暂拦截透明区域。
 async function start() {
   const model = await bridge.bootstrap();
+  useLanguage(model.language);
+  translateDocument();
+  // 语言变化只刷新无障碍文字，保留当前立绘和手势状态。
+  bridge.onLocale((language) => {
+    useLanguage(language);
+    translateDocument();
+    const definition = characterByAsset(layout?.asset);
+    stage.setAttribute('aria-label', t('character.drag-to-move-click-to-talk-or', { 0: definition?.name || t('character.desktop-companion-2') }));
+    if (portraitArtwork && portraitArtwork.getAttribute('aria-hidden') !== 'true')
+      portraitArtwork.alt = definition ? t('character.desktop-companion', { 0: definition.name }) : t('character.custom-desktop-companion');
+  });
   const request = portraitRequest(model);
   const picture = await preparePortrait(model.asset, request);
   displayPortrait(picture, model, request);

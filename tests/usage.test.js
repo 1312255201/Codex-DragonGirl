@@ -150,6 +150,21 @@ test('Pro 的 5 小时展示偏好默认关闭', () => {
   assert.equal(normalizeSettings({ showProFiveHourQuota: true }).showProFiveHourQuota, true);
 });
 
+// 缺少偏好时采用标准速度的圆点，旧版雪量迁移到对应速度；新选择优先。
+test('飘雪偏好兼容旧版本并校验导入值', () => {
+  for (const input of [{}, { snowEnabled: 'false', snowSpeed: 'storm', snowStyle: 'invalid' }]) {
+    const settings = normalizeSettings(input);
+    assert.deepEqual([settings.snowEnabled, settings.snowSpeed, settings.snowStyle], [true, 'normal', 'dots']);
+  }
+  for (const [snowSize, speed] of [['small', 'slow'], ['medium', 'normal'], ['large', 'fast']]) {
+    const migrated = normalizeSettings({ snowSize });
+    assert.equal(migrated.snowSpeed, speed);
+    assert.ok(!Object.hasOwn(migrated, 'snowSize'));
+  }
+  const saved = normalizeSettings({ snowEnabled: false, snowSpeed: 'slow', snowSize: 'large', snowStyle: 'crystals' });
+  assert.deepEqual([saved.snowEnabled, saved.snowSpeed, saved.snowStyle], [false, 'slow', 'crystals']);
+});
+
 // 数量单位仅改变排版，普通数值、万、亿、万亿及未知文案都不能丢失或被重新计量。
 test('气泡用量数字与数量单位分开显示', () => {
   for (const [text, number, unit] of [

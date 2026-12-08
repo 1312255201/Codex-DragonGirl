@@ -36,7 +36,11 @@ contextBridge.exposeInMainWorld(
   Object.freeze({
     command: (command, value) => ipcRenderer.invoke('dg:command', command, value),
     importAudioClip,
+    // 语言变更只传递已随应用分发的界面词条。
+    onLocale: (listener) => subscribe('dg:locale', listener),
     onMonitor: (listener) => subscribe('dg:monitor', listener),
+    // 传递原生管理窗口可见性，渲染层只接收布尔状态。
+    onDashboardVisibility: (listener) => subscribe('dg:dashboard-visibility', listener),
     // 更新窗口只订阅主进程已经筛选的发布状态。
     onAppUpdate: (listener) => subscribe('dg:update-state', listener),
     onAccountTests: (listener) => subscribe('dg:account-tests', listener),

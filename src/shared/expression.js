@@ -7,10 +7,10 @@ export const OMURICE_BOTTLE_EXIT = 2340;
 
 // 菜单、画面和帧调度共用表情时长，停留期间仍保留完整的淡出时间。
 const DRAGON_PREVIEWS = {
-  heart: { label: '爱心', duration: 3500, fade: 360 },
-  'white-eyes': { label: '呆住', duration: 2600, fade: 200, holdAfter: DRAGON_FACE_ENTER },
-  'spiral-eyes': { label: '晕晕', duration: 3200, fade: 280 },
-  omurice: { label: '蛋包饭', duration: 3600, fade: 240, holdAfter: OMURICE_BOTTLE_EXIT },
+  heart: { label: 'expression.heart-eyes', duration: 3500, fade: 360 },
+  'white-eyes': { label: 'expression.blank-eyes', duration: 2600, fade: 200, holdAfter: DRAGON_FACE_ENTER },
+  'spiral-eyes': { label: 'expression.spiral-eyes', duration: 3200, fade: 280 },
+  omurice: { label: 'expression.omurice', duration: 3600, fade: 240, holdAfter: OMURICE_BOTTLE_EXIT },
 };
 export const DRAGON_FACE_EXPRESSIONS = Object.entries(DRAGON_PREVIEWS).map(([name, { label }]) => [label, name]);
 

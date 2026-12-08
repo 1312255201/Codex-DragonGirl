@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { AUDIO_FILES, audioUrl, isCustomAudioId } from '../shared/audio-library.js';
 import { AudioEditor } from './audio-editor.js';
 
@@ -10,7 +11,7 @@ function clipButton(label, clip, callback) {
   button.type = 'button';
   button.textContent = label;
   button.setAttribute('aria-label', label + ' ' + clip.label);
-  if (label === '试听') button.setAttribute('aria-pressed', 'false');
+  if (label === t('dashboard.preview')) button.setAttribute('aria-pressed', 'false');
   button.onclick = () => void callback(button).catch(() => {});
   return button;
 }
@@ -35,7 +36,7 @@ export class SoundLibraryView {
         catalog.open = true;
         void this.refresh().catch(() => {});
         $('sound-library-list').scrollTop = 0;
-        this.toast(`已将「${clip.label}」保存到音效库`);
+        this.toast(t('sound-library.saved-to-the-sound-library', { 0: clip.label }));
       },
     });
     $('import-audio').onclick = () => $('audio-source-file').click();
@@ -44,11 +45,11 @@ export class SoundLibraryView {
       input.value = '';
       if (!file) return;
       if (!file.size || file.size > 64 * 1024 * 1024) {
-        this.toast('请选择大小在 64 MB 以内的非空音频文件。');
+        this.toast(t('sound-library.choose-a-non-empty-audio-file-no'));
         return;
       }
       this.stopPreview();
-      void this.editor.open(file.name.replace(/\.[^.]+$/, '') || '音效片段', () => file.arrayBuffer());
+      void this.editor.open(file.name.replace(/\.[^.]+$/, '') || t('sound-library.audio-clip'), () => file.arrayBuffer());
     };
     $('audio-rename-cancel').onclick = () => $('audio-rename').close();
     $('audio-new-name').oninput = () => $('audio-new-name').setCustomValidity('');
@@ -66,7 +67,7 @@ export class SoundLibraryView {
       if (this.revision === revision) this.files = [...clips, ...AUDIO_FILES];
     } finally {
       if (this.revision === revision) {
-        $('sound-library-count').textContent = `${AUDIO_FILES.length} 段内置 · ${this.files.length - AUDIO_FILES.length} 段导入`;
+        $('sound-library-count').textContent = t('sound-library.built-in-imported', { 0: AUDIO_FILES.length, 1: this.files.length - AUDIO_FILES.length });
         this.renderCatalog();
         this.change();
       }
@@ -89,40 +90,40 @@ export class SoundLibraryView {
     const name = document.createElement('strong'), detail = document.createElement('small');
     const custom = isCustomAudioId(clip.id);
     name.textContent = name.title = clip.label;
-    detail.textContent = custom ? (clip.available === false ? '音频文件缺失' :
-      '已导入' + (clip.duration ? ` · ${clip.duration.toFixed(3)} 秒` : '')) : '内置原声';
+    detail.textContent = custom ? (clip.available === false ? t('sound-library.audio-file-missing') :
+      t('sound-library.imported') + (clip.duration ? t('sound-library.sec', { 0: clip.duration.toFixed(3) }) : '')) : t('ui.built-in-sounds');
     info.append(name, detail);
     const actions = document.createElement('div');
     actions.className = 'sound-library-actions';
-    const preview = clipButton('试听', clip, (button) => this.preview(button, 'library', clip.id));
+    const preview = clipButton(t('dashboard.preview'), clip, (button) => this.preview(button, 'library', clip.id));
     preview.disabled = clip.available === false;
     actions.append(preview);
     if (custom) {
-      const trim = clipButton('裁剪', clip, async () => {
+      const trim = clipButton(t('sound-library.trim'), clip, async () => {
         this.stopPreview();
-        await this.editor.open(clip.label + ' · 片段', async () => {
+        await this.editor.open(clip.label + t('sound-library.clip'), async () => {
           const result = await fetch(audioUrl(clip.id));
-          if (!result.ok) throw new Error('读取音频失败。');
+          if (!result.ok) throw new Error(t('sound-library.couldn-t-read-the-audio-file'));
           return result.arrayBuffer();
         });
       });
       // 录音文件缺失时仍能整理或移除这条记录。
       trim.disabled = clip.available === false;
-      actions.append(trim, clipButton('重命名', clip, async () => {
+      actions.append(trim, clipButton(t('sound-library.rename'), clip, async () => {
         this.renaming = clip.id;
         $('audio-new-name').setCustomValidity('');
         $('audio-new-name').value = clip.label;
         $('audio-rename').showModal();
         $('audio-new-name').select();
-      }), clipButton('移除', clip, async () => {
+      }), clipButton(t('dashboard.remove'), clip, async () => {
         if (Object.values(this.settings().eventSounds).includes(clip.id)) {
-          this.toast('此音效已分配给事件，请先更换并保存设置。');
+          this.toast(t('sound-library.this-sound-is-assigned-to-an-event'));
           return;
         }
         if (await this.call('remove-audio-clip', clip.id)) {
           this.stopPreview();
           await this.refresh();
-          this.toast('片段已移到系统回收站');
+          this.toast(t('sound-library.clip-moved-to-the-system-trash'));
         }
       }));
     }
@@ -137,10 +138,10 @@ export class SoundLibraryView {
     this.stopPreview();
     if (togglingOff) return;
     const settings = this.settings();
-    if (!settings.volume) { this.toast('当前总音量为零'); return; }
+    if (!settings.volume) { this.toast(t('sound-library.master-volume-is-muted')); return; }
     const session = { button };
     this.previewSession = session;
-    button.textContent = '停止';
+    button.textContent = t('sound-library.stop');
     button.setAttribute('aria-pressed', 'true');
     let voice;
     try {
@@ -149,7 +150,7 @@ export class SoundLibraryView {
     } catch {
       if (this.previewSession === session) {
         this.stopPreview();
-        this.toast('无法试听，请检查音频输出设备。');
+        this.toast(t('sound-library.couldn-t-preview-the-sound-check-the'));
       }
       return;
     }
@@ -171,7 +172,7 @@ export class SoundLibraryView {
     if (!this.previewSession) return;
     const { button } = this.previewSession;
     this.previewSession = null;
-    button.textContent = '试听';
+    button.textContent = t('dashboard.preview');
     button.setAttribute('aria-pressed', 'false');
     this.engine.stop();
   }
@@ -181,7 +182,7 @@ export class SoundLibraryView {
     const dialog = $('audio-rename'), label = $('audio-new-name').value.trim();
     const id = this.renaming, submit = dialog.querySelector('[type=submit]');
     if (!label) {
-      $('audio-new-name').setCustomValidity('请输入音效名称');
+      $('audio-new-name').setCustomValidity(t('sound-library.enter-a-sound-name'));
       $('audio-new-name').reportValidity();
       return;
     }
