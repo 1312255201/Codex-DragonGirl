@@ -55,7 +55,7 @@ function codexWindowFrame(codexProcess) {
 // 总览窗口统一管理 N 个采集源，桌宠窗口只负责各自展示和交互。
 export class Dashboard {
   // 绑定主角色、采集器和经过来源校验的界面命令。
-  constructor(monitor, primary, startup = null, updates = null, releaseHistory = null) {
+  constructor(monitor, primary, startup = null, updates = null, releaseHistory = null, systemLocale) {
     this.monitor = monitor;
     this.primary = primary;
     this.startup = startup;
@@ -118,8 +118,9 @@ export class Dashboard {
     ipcMain.on('dg:import-audio', this.onImportAudio);
     // 设置保存成功时同步主进程语言，再通知管理窗口和所有桌宠。
     monitor.on('locale', (value) => {
-      if (value === locale) return;
-      const language = applyLanguage(value);
+      const previous = locale;
+      const language = applyLanguage(value, systemLocale);
+      if (language.locale === previous) return;
       if (this.window && !this.window.isDestroyed()) this.window.webContents.send('dg:locale', language);
       for (const pet of [this.primary, ...this.pets.values()]) pet.updateLanguage(language);
     });
@@ -598,7 +599,7 @@ export class Dashboard {
     if (command === 'test-retry') return this.tests.retry(value || {});
     if (command === 'test-export') return this.exportTest(value || {});
     if (command === 'default-settings') return normalizeSettings(undefined, this.monitor.capabilities);
-    if (command === 'interface-language') return languageFor(this.monitor.settings.locale);
+    if (command === 'interface-language') return languageFor(locale);
     if (command === 'startup-status') return this.startup?.snapshot() || { message: '' };
     if (command === 'normalize-settings') return normalizeSettings(value, this.monitor.capabilities);
     // 配置页与原生角色菜单共用切换入口，预览以实际保存的角色为准。
@@ -615,7 +616,7 @@ export class Dashboard {
       appearance: this.primary.state,
       appVersion: app.getVersion(),
       dashboardVisible: !!this.window?.isVisible() && !this.window.isMinimized(),
-      language: languageFor(this.monitor.settings.locale),
+      language: languageFor(locale),
       languages: languageOptions(),
     };
     if (command === 'refresh') return this.monitor.refreshAll();

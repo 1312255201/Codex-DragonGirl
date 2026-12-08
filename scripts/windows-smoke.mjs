@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { languageFor } from '../src/core/locales.js';
 
 // 去除末尾反斜杠，避免 Windows 启动器把路径后的引号解释为转义字符。
 const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -36,10 +37,12 @@ try {
   const page = application.windows().find((page) => page.url().endsWith('/dashboard.html'));
   page.on('pageerror', (error) => errors.push(error.message));
   await until(async () => (await application.evaluate(() => globalThis.__dragonGirlApp?.monitor.snapshot().instances.length)) === 1, '默认目录未发现');
-  assert.match(await page.title(), /GPT龙娘/);
   // 源码启动和便携包的侧栏都显示应用版本。
   const version = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version;
   await until(async () => await page.locator('.brand #app-version').textContent() === `v${version}`, '侧栏版本号未显示或与安装包不符');
+  // 首次启动按 Windows 系统语言显示，用当前语言的完整标题验证管理窗口。
+  const { catalog } = languageFor(await page.locator('html').getAttribute('lang'));
+  assert.equal(await page.title(), catalog.messages['ui.gpt-dragongirl-usage-manager']);
   // 首次安装的设置与显示素材都必须默认龙娘，不能被新增角色改变。
   assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.monitor.settings.characterId), 'dragon');
   assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.companion.characterModel().asset),

@@ -16,7 +16,7 @@ const runtimeFolders = [
 ];
 const audioFiles = [...AUDIO_FILES.map((file) => file.localFile), 'original-audio-sources.json'];
 // 中英文说明一同打包，离线也能通过页首链接切换。
-const readmeFiles = ['README.md', 'README_EN.md'];
+const readmeFiles = ['README.md', 'README_CN.md'];
 
 // 各平台使用同一种发布清单，摘要和大小从同一次流式读取获得。
 export async function releaseFileInfo(file) {

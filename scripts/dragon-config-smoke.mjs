@@ -759,7 +759,7 @@ try {
   const settingsFile = path.join(data, 'settings.json');
   const retiredSettings = { dragonHairId: 'half-up', dragonFrontHairId: 'high-ponytail',
     dragonBackHairId: 'side-braid', dragonHornsVisible: false };
-  const fixture = { mode: 'desktop', soundEnabled: false, motion: false, blinkEnabled: false, eyeTracking: false };
+  const fixture = { locale: 'zh-CN', mode: 'desktop', soundEnabled: false, motion: false, blinkEnabled: false, eyeTracking: false };
   await fs.writeFile(settingsFile, JSON.stringify({
     ...fixture, dragonHairstyleId: 'shoulder-bob', dragonOutfitId: 'retired', dragonEyeId: 'green', ...retiredSettings,
   }));

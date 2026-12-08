@@ -178,7 +178,8 @@ try {
   await fs.mkdir(data, { recursive: true });
   await fs.mkdir(path.join(user, '.codex/sessions'), { recursive: true });
   await fs.mkdir(path.join(root, '.artifacts'), { recursive: true });
-  await fs.writeFile(path.join(data, 'settings.json'), JSON.stringify({ soundTheme: 'fx1', mode: 'desktop' }));
+  // 用中文验证旧音效迁移、裁剪提示和音效库菜单。
+  await fs.writeFile(path.join(data, 'settings.json'), JSON.stringify({ locale: 'zh-CN', soundTheme: 'fx1', mode: 'desktop' }));
   const original = path.join(temp, '三分钟录音.wav');
   await writeLongSource(original);
   await openSettings();

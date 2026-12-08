@@ -2,6 +2,8 @@ import chinese from '../../locales/zh-CN.json' with { type: 'json' };
 export { chinese as defaultCatalog };
 
 export const DEFAULT_LOCALE = 'zh-CN';
+// 这个值只用于保存偏好，窗口始终收到实际的语言标签。
+export const SYSTEM_LOCALE = 'system';
 export const DEFAULT_BUBBLE_TEMPLATE = chinese.messages['bubble.default-template'];
 export let locale = DEFAULT_LOCALE;
 let catalog = chinese;

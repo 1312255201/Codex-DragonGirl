@@ -7,6 +7,7 @@
     "changelog.preview": "本地预览",
     "changelog.details": "查看发布说明",
     "language.title": "界面语言",
+    "language.system": "跟随系统",
     "language.description": "选择语言并保存设置。",
     "ui.dragongirl-bubble": "龙娘的气泡",
     "ui.click-to-dismiss": "点击收起气泡",
@@ -844,6 +845,12 @@
     "ui.tokens": "Tokens"
   },
   "releases": {
+    "1.9.1": [
+      "界面默认跟随系统，仓库说明改用英文首页",
+      "中文系统默认显示简体或繁体中文，其他系统默认显示英文。AppImage 目录审核使用的 C 环境也会显示英文。",
+      "以前保存的语言选择会继续生效，可在「系统设置 → 外观」重新选择「跟随系统」。",
+      "仓库首页默认显示英文 README，页首可切换到简体中文版。"
+    ],
     "1.9.0": [
       "更新日志、六种界面语言与侧栏飘雪",
       "侧栏新增龙娘时间轴，可浏览 GitHub 上的正式版本与改动。",

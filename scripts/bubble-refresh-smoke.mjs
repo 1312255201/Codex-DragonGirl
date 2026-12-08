@@ -59,6 +59,8 @@ async function nativeCalls() {
 try {
   await fs.mkdir(artifacts, { recursive: true });
   const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_DATA_DIR: directory };
+  // 使用中文紧凑数字单位核对刷新前后的同一行文本。
+  await fs.writeFile(path.join(directory, 'settings.json'), JSON.stringify({ locale: 'zh-CN' }));
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.DRAGONGIRL_MONITOR_TEST;
   application = await electron.launch({ ...(executablePath ? { executablePath } : {}), args: executablePath ? [] : [root], env, timeout: 30000 });

@@ -179,6 +179,8 @@ async function dragTo(x, y) {
 }
 
 try {
+  // 气泡可访问性和布局按中文标签检查。
+  await fs.writeFile(path.join(dataDirectory, 'settings.json'), JSON.stringify({ locale: 'zh-CN' }));
   await launch();
   const page = pageFor('character');
   const bubble = pageFor('bubble');

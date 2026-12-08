@@ -231,7 +231,7 @@ async function verifyPortrait(sample) {
     await fs.mkdir(data);
     await fs.mkdir(path.join(home, '.codex/sessions'), { recursive: true });
     await fs.writeFile(path.join(data, 'settings.json'), JSON.stringify({
-      mode: 'desktop', characterId: id, notifications: false, soundEnabled: false,
+      locale: 'zh-CN', mode: 'desktop', characterId: id, notifications: false, soundEnabled: false,
       autoFlip: false, motion: true, eyeTracking: true, blinkEnabled: false, expressionsEnabled: false,
     }));
     const env = {

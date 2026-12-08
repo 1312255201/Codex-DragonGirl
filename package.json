@@ -2,7 +2,7 @@
   "name": "codex-dragongirl",
   "productName": "Codex DragonGirl",
   "desktopName": "dragongirl.desktop",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "author": "Hey、小怪兽",
   "homepage": "https://github.com/InhamiRei/Codex-DragonGirl",
   "repository": {
@@ -10,7 +10,7 @@
     "url": "https://github.com/InhamiRei/Codex-DragonGirl.git"
   },
   "private": true,
-  "description": "一只可以拖动、贴边和轻轻戳一戳的桌面龙娘。",
+  "description": "A desktop companion for Codex with multi-instance quota tracking and a local usage ledger.",
   "type": "module",
   "main": "src/main/main.js",
   "engines": {

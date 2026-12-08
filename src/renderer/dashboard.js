@@ -1,4 +1,4 @@
-import { DEFAULT_BUBBLE_TEMPLATE, diagnosticText, locale, t, useLanguage } from '../shared/i18n.js';
+import { DEFAULT_BUBBLE_TEMPLATE, SYSTEM_LOCALE, diagnosticText, locale, t, useLanguage } from '../shared/i18n.js';
 import { translateDocument } from './i18n-dom.js';
 import { ChangelogView } from './changelog.js';
 import { bindSidebarSnow } from './sidebar-snow.js';
@@ -1135,7 +1135,13 @@ async function start() {
   state = await call('snapshot');
   dashboardVisible ??= state.dashboardVisible;
   useLanguage(state.language);
-  $('#interface-language').replaceChildren(...state.languages.map(({ locale, name }) => new Option(name, locale)));
+  // 跟随系统使用界面译文，其余选项保留各自的本地语言名。
+  const systemOption = new Option('', SYSTEM_LOCALE);
+  systemOption.dataset.i18n = 'language.system';
+  $('#interface-language').replaceChildren(
+    systemOption,
+    ...state.languages.map(({ locale, name }) => new Option(name, locale)),
+  );
   renderLanguage();
   enhanceSelects();
   // 仅展示当前系统可执行的窗口跟随和启动选项。

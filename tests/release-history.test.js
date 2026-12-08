@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ReleaseHistory } from '../src/core/release-history.js';
-import { languageFor, languageOptions } from '../src/core/locales.js';
+import { languageFor, languageOptions, systemLocaleFor } from '../src/core/locales.js';
 import { normalizeSettings } from '../src/core/settings.js';
-import { defaultCatalog, diagnosticText, useLanguage, releaseTranslation, t } from '../src/shared/i18n.js';
+import { defaultCatalog, diagnosticText, SYSTEM_LOCALE, useLanguage, releaseTranslation, t } from '../src/shared/i18n.js';
 import { modelLabel, originLabel, instanceLabel, windowLabel } from '../src/shared/presentation.js';
 import { AlertTracker } from '../src/core/quota.js';
 import { rpcError } from '../src/core/rpc.js';
@@ -18,13 +18,13 @@ test('语言目录自动列出已安装语言并覆盖离线发布历史', () =>
     ['zh-TW', '更新日誌'], ['ja-JP', '更新履歴'], ['ko-KR', '변경 내역'],
   ];
   for (const [required] of titles) assert.ok(locales.has(required));
-  assert.equal(normalizeSettings().locale, 'zh-CN');
+  assert.equal(normalizeSettings().locale, SYSTEM_LOCALE);
   assert.equal(normalizeSettings({ locale: 'en_US' }).locale, 'en-US');
   assert.equal(normalizeSettings({ locale: 'zh_HK' }).locale, 'zh-HK');
   assert.equal(normalizeSettings({ locale: 'zh_TW' }).locale, 'zh-TW');
   assert.equal(normalizeSettings({ locale: 'ja_JP' }).locale, 'ja-JP');
   assert.equal(normalizeSettings({ locale: 'ko_KR' }).locale, 'ko-KR');
-  assert.equal(normalizeSettings({ locale: 'unknown' }).locale, 'zh-CN');
+  assert.equal(normalizeSettings({ locale: 'unknown' }).locale, SYSTEM_LOCALE);
   try {
     for (const [locale, label] of titles) {
       useLanguage(languageFor(locale));
@@ -34,6 +34,30 @@ test('语言目录自动列出已安装语言并覆盖离线发布历史', () =>
   } finally {
     useLanguage(languageFor('zh-CN'));
   }
+});
+
+// 首选系统语言决定自动用哪套词条，已保存的手动语言优先。
+test('系统默认语言支持简繁中文及非中文环境的英文回落', () => {
+  for (const [language, expected] of [
+    ['zh-Hans', 'zh-CN'], ['zh-SG', 'zh-CN'], ['zh-Hant', 'zh-TW'], ['zh-TW', 'zh-TW'],
+    ['zh-Hant-HK', 'zh-HK'], ['zh-MO', 'zh-HK'], ['yue-Hant-HK', 'zh-HK'],
+    ['en-GB', 'en-US'], ['ja-JP', 'en-US'], ['ko-KR', 'en-US'], ['fr-CN', 'en-US'],
+    ['POSIX', 'en-US'], ['', 'en-US'],
+  ]) {
+    const systemLocale = systemLocaleFor(language);
+    const active = languageFor(normalizeSettings().locale, systemLocale);
+    assert.equal(active.locale, expected, language);
+    assert.equal(active.catalog, languageFor(expected).catalog);
+    assert.equal(languageFor(normalizeSettings({ locale: 'ja-JP' }).locale, systemLocale).locale, 'ja-JP');
+  }
+});
+
+// AppImage 目录使用 C 环境，消息语言优先级也必须与 Linux 环境一致。
+test('Linux 语言读取 LC_ALL、LC_MESSAGES、LANG 并接受 POSIX 标签', () => {
+  assert.equal(systemLocaleFor('zh-CN', { LC_ALL: 'C', LANG: 'zh_CN.UTF-8' }), 'en-US');
+  assert.equal(systemLocaleFor('zh-CN', { LC_ALL: 'C.UTF-8' }), 'en-US');
+  assert.equal(systemLocaleFor('en-US', { LC_ALL: '', LC_MESSAGES: 'zh_HK.UTF-8', LANG: 'fr_FR.UTF-8' }), 'zh-HK');
+  assert.equal(systemLocaleFor('en-US', { LANG: 'zh_TW.UTF-8@traditional' }), 'zh-TW');
 });
 
 // 同一份旧缓存切换语言后立即按当前语言显示，账号别名保持用户输入。

@@ -8,6 +8,7 @@ import { _electron as electron } from 'playwright';
 import { verifyReleasePayload } from './release-payload.mjs';
 import { importAudioClip, listAudioClips, resolveCustomAudio } from '../src/core/custom-audio-store.js';
 import { audioFile } from '../src/shared/audio-library.js';
+import { languageFor } from '../src/core/locales.js';
 
 // 这项用例真实安装和卸载产品，只在工作流的一次性 Windows 虚拟机内运行。
 if (process.platform !== 'win32' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted')
@@ -76,8 +77,10 @@ try {
     await service.check();
   }, { name: asset.name, size: asset.bytes, digest: asset.sha256, version: manifest.version, source: setup });
   await page.locator('#app-update-button').click();
-  await page.getByRole('button', { name: '下载更新', exact: true }).click();
-  const restart = page.getByRole('button', { name: '重启并更新', exact: true });
+  // 按当前界面语言定位操作，Windows 运行器无需预先选用中文。
+  const { messages } = languageFor(await page.locator('html').getAttribute('lang')).catalog;
+  await page.getByRole('button', { name: messages['app-updates.download-update'], exact: true }).click();
+  const restart = page.getByRole('button', { name: messages['app-updates.restart-and-update'], exact: true });
   await restart.waitFor({ timeout: 60000 });
   console.log('已从旧版窗口下载并校验本次实际生成的 NSIS 安装包');
   await Promise.all([application.waitForEvent('close', { timeout: 60000 }), restart.click()]);

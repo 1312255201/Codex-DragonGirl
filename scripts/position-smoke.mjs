@@ -173,6 +173,9 @@ async function verifyRendererRecovery() {
 try {
   await fs.mkdir(path.join(home, 'sessions'), { recursive: true });
   home = await fs.realpath(home);
+  // 重置位置通过中文托盘菜单触发。
+  await fs.mkdir(data, { recursive: true });
+  await fs.writeFile(path.join(data, 'settings.json'), JSON.stringify({ locale: 'zh-CN' }));
   await launch();
   await page.locator('[data-tab="settings"]').click();
   await page.locator('[data-settings-tab="appearance"]').click();

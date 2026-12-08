@@ -7,6 +7,7 @@
     "changelog.preview": "Local preview",
     "changelog.details": "Release notes",
     "language.title": "Interface language",
+    "language.system": "Follow system language",
     "language.description": "Choose a language and save your settings.",
     "ui.dragongirl-bubble": "DragonGirl Bubble",
     "ui.click-to-dismiss": "Click to dismiss",
@@ -844,6 +845,12 @@
     "ui.tokens": "Tokens"
   },
   "releases": {
+    "1.9.1": [
+      "System language defaults and English project documentation",
+      "DragonGirl now defaults to Chinese on Chinese-language systems and English elsewhere. The AppImage catalog's C locale also opens in English.",
+      "Saved language choices stay in effect. Choose Follow system language in System Settings → Appearance to use the system default again.",
+      "The repository opens with the English README and links to the Simplified Chinese edition."
+    ],
     "1.9.0": [
       "Changelog, six interface languages and sidebar snowfall",
       "Browse published versions and their changes in the new Changelog.",

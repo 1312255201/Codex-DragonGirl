@@ -270,6 +270,8 @@ try {
     assert.equal(result.status, 0, result.stdout + result.stderr);
   }
   const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_DATA_DIR: temporary };
+  // 原生菜单及祷文断言使用中文。
+  await fs.writeFile(path.join(temporary, 'settings.json'), JSON.stringify({ locale: 'zh-CN' }));
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.DRAGONGIRL_MONITOR_TEST;
   application = await electron.launch({ ...(executablePath ? { executablePath } : {}), args: executablePath ? [] : [root], env });

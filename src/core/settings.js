@@ -1,5 +1,5 @@
 import { normalizeLocale } from './locales.js';
-import { DEFAULT_BUBBLE_TEMPLATE, DEFAULT_LOCALE } from '../shared/i18n.js';
+import { DEFAULT_BUBBLE_TEMPLATE, SYSTEM_LOCALE } from '../shared/i18n.js';
 import { DEFAULT_EVENT_SOUNDS, eventAudioId } from '../shared/audio-library.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +20,7 @@ const LEGACY_DRAGON_EYE_COLORS = new Map([
 export const SOUND_EVENTS = ['press', 'release', 'complete', 'error', 'question', 'approval', 'quota'];
 export const DEFAULT_SETTINGS = Object.freeze({
   version: 1,
-  locale: DEFAULT_LOCALE,
+  locale: SYSTEM_LOCALE,
   mode: 'follow',
   snowEnabled: true,
   snowSpeed: 'normal',
@@ -109,8 +109,8 @@ export function normalizeSettings(value = {}, { nativeDesktop = true, startupSup
     'launchAtLogin',
   ])
     if (typeof v[key] === 'boolean') d[key] = v[key];
-  // 旧版登录自启只迁移到原来的行为，不替用户开启新的 Codex 联动。
   d.locale = normalizeLocale(v.locale);
+  // 旧版登录自启只迁移到原来的行为，不替用户开启新的 Codex 联动。
   d.startupMode = ['manual', 'login', 'codex'].includes(v.startupMode)
     ? v.startupMode : v.launchAtLogin === true ? 'login' : 'manual';
   d.launchAtLogin = d.startupMode === 'login';

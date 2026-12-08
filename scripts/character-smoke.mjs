@@ -45,6 +45,8 @@ async function expression(name, preview = true) {
 try {
   await fs.mkdir(artifacts, { recursive: true });
   const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_DATA_DIR: data };
+  // 角色名和动作菜单的现有断言使用中文。
+  await fs.writeFile(path.join(data, 'settings.json'), JSON.stringify({ locale: 'zh-CN' }));
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.DRAGONGIRL_MONITOR_TEST;
   application = await electron.launch({ ...(executablePath ? { executablePath } : {}),

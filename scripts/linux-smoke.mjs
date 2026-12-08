@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _electron as electron } from 'playwright';
 import { readReleaseVersion } from './release-payload.mjs';
+import { languageFor } from '../src/core/locales.js';
+import { SYSTEM_LOCALE } from '../src/shared/i18n.js';
 
 if (process.platform !== 'linux' || !process.env.DISPLAY)
   throw new Error('Linux 桌面验证需要在 X11 或 Xvfb 环境中运行。');
@@ -57,7 +59,8 @@ async function verify(executablePath) {
         response_id: 'response', usage: { input_tokens: 32, output_tokens: 10, total_tokens: 42 } } },
     ].map(JSON.stringify).join('\n') + '\n');
     const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_MONITOR_TEST: '1',
-      DRAGONGIRL_LIVE_VERIFY: '1', DRAGONGIRL_DATA_DIR: data, DRAGONGIRL_FIXTURE_HOME: temporary };
+      DRAGONGIRL_LIVE_VERIFY: '1', DRAGONGIRL_DATA_DIR: data, DRAGONGIRL_FIXTURE_HOME: temporary,
+      LC_ALL: 'C', LANG: 'zh_CN.UTF-8' };
     delete env.ELECTRON_RUN_AS_NODE;
     // 同一虚拟桌面的第二个成品也从角色之外启动，清除前一次手势遗留的指针位置。
     mouse('mousemove', 0, 0);
@@ -71,6 +74,13 @@ async function verify(executablePath) {
     await until(async () => (await dashboard.locator('#app-version').textContent()) === 'v' + version,
       '管理窗口未显示成品版本。');
     const settings = await application.evaluate(() => globalThis.__dragonGirlApp.monitor.settings);
+    // 模拟 AppImage 目录审核。即使 LANG 是中文，LC_ALL=C 也应让管理页和托盘使用英文。
+    const { messages } = languageFor('en-US').catalog;
+    assert.equal(settings.locale, SYSTEM_LOCALE);
+    assert.equal(await dashboard.locator('html').getAttribute('lang'), 'en-US');
+    assert.equal(await dashboard.title(), messages['ui.gpt-dragongirl-usage-manager']);
+    const menu = await application.evaluate(() => globalThis.__dragonGirlApp.companion.buildMenu().items.map((item) => item.label));
+    assert.ok(menu.includes(messages['companion.switch-companion']));
     assert.equal(settings.mode, 'desktop');
     assert.equal(settings.startupMode, 'manual');
     assert.equal(settings.multiplePets, false);

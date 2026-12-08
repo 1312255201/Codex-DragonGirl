@@ -13,10 +13,11 @@ const root = fileURLToPath(new URL('../', import.meta.url)),
 const dashboardTabs = ['overview', 'usage', 'account-tests', 'dragon-config', 'changelog', 'settings'];
 // 不预装用户音效，首次启动必须直接使用安装包中的九段原声。
 await fs.mkdir(data, { recursive: true });
-// 用旧版已保存的默认模板启动，验证覆盖安装后能直接迁移用量单位。
+// 用旧版默认模板验证用量单位迁移，固定中文以核对中文界面内容。
 await fs.writeFile(
   path.join(data, 'settings.json'),
   JSON.stringify({
+    locale: 'zh-CN',
     bubbleTemplate: '{实例} · {套餐}\n{额度}\n今日 {今日用量} 词元 · {任务状态}',
     // 加入隐藏目录和自定义价格，覆盖有数据时才显示的操作。
     hiddenHomes: [path.join(user, 'hidden-instance')],

@@ -112,6 +112,9 @@ async function startHost(name) {
 }
 
 try {
+  // 原有 X11 窗口名和菜单断言使用中文，测试夹具明确保存该语言。
+  await fs.mkdir(directory, { recursive: true });
+  await fs.writeFile(path.join(directory, 'settings.json'), JSON.stringify({ locale: 'zh-CN' }));
   console.log('Linux 启动验收：从已安装 Debian 成品保存登录启动。');
   await open();
   await saveMode('login');

@@ -14,7 +14,8 @@ const output = path.join(root, '.artifacts/account-tests');
 await fs.mkdir(data, { recursive: true });
 await fs.mkdir(output, { recursive: true });
 for (const home of homes) await fs.mkdir(path.join(home, 'sessions'), { recursive: true });
-await fs.writeFile(path.join(data, 'settings.json'), JSON.stringify({ manualHomes: [homes[1]] }));
+// 按中文界面的按钮和提示查找测试操作。
+await fs.writeFile(path.join(data, 'settings.json'), JSON.stringify({ locale: 'zh-CN', manualHomes: [homes[1]] }));
 const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_MONITOR_TEST: '1', DRAGONGIRL_DATA_DIR: data, DRAGONGIRL_FIXTURE_HOME: user };
 delete env.ELECTRON_RUN_AS_NODE;
 let application, page;

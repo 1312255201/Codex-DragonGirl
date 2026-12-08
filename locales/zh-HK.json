@@ -7,6 +7,7 @@
     "changelog.preview": "本地預覽",
     "changelog.details": "查看發佈說明",
     "language.title": "介面語言",
+    "language.system": "跟隨系統",
     "language.description": "選擇語言並儲存設定。",
     "ui.dragongirl-bubble": "龍娘的氣泡",
     "ui.click-to-dismiss": "點擊收起氣泡",
@@ -844,6 +845,12 @@
     "ui.tokens": "Tokens"
   },
   "releases": {
+    "1.9.1": [
+      "介面預設跟隨系統，儲存庫首頁改用英文說明",
+      "中文系統預設顯示簡體或繁體中文，其他系統預設顯示英文。AppImage 目錄審核使用的 C 語言環境也會顯示英文。",
+      "先前儲存的語言選擇會繼續生效，可在「系統設定 → 外觀」重新選擇「跟隨系統」。",
+      "儲存庫首頁預設顯示英文 README，可透過頁首連結切換至簡體中文版。"
+    ],
     "1.9.0": [
       "更新日誌、六種介面語言與側欄飄雪",
       "側欄新增龍娘時間軸，可瀏覽 GitHub 上的正式版本與改動。",

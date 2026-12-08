@@ -4,10 +4,15 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { languageFor, languageOptions } from '../src/core/locales.js';
+import { languageFor, languageOptions, systemLocaleFor } from '../src/core/locales.js';
+import { SYSTEM_LOCALE } from '../src/shared/i18n.js';
 import { RELEASE_DATES } from '../src/shared/release-dates.js';
+import { readReleaseVersion } from './release-payload.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const version = await readReleaseVersion(root);
+const [[previousVersion, previousDate]] = RELEASE_DATES;
+const previousTag = 'v' + previousVersion;
 const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dg-i18n-'));
 const preferences = path.join(directory, 'settings.json');
 const preview = process.env.DRAGONGIRL_CHANGELOG_SCREENSHOT;
@@ -33,13 +38,14 @@ async function launch() {
     predicate: (view) => view.url().endsWith('/dashboard.html'),
     timeout: 20000,
   });
-  await page.locator('#app-version').filter({ hasText: 'v1.9.0' }).waitFor();
+  await page.locator('#app-version').filter({ hasText: 'v' + version }).waitFor();
   return page;
 }
 
 // 通过真实下拉和保存按钮切换语言，验证偏好已写入且托盘已收到新菜单。
-async function chooseLanguage(page, value) {
-  const { catalog } = languageFor(value);
+async function chooseLanguage(page, value, expected = value) {
+  const before = await page.locator('html').getAttribute('lang');
+  const { catalog } = languageFor(expected);
   await application.evaluate(() => {
     const { companion } = globalThis.__dragonGirlApp;
     const { tray } = companion;
@@ -55,12 +61,15 @@ async function chooseLanguage(page, value) {
   await page.locator('[data-tab="settings"]').click();
   await page.locator('[data-settings-tab="appearance"]').click();
   await page.locator('[data-select="interface-language"]').click();
-  await page.getByRole('option', { exact: true, name: catalog.name }).click();
+  await page.getByRole('option').and(page.locator(`[data-value="${value}"]`)).click();
   await page.locator('#save-settings').click();
-  await page.waitForFunction((expected) => document.documentElement.lang === expected, value);
+  await page.waitForFunction((expected) => document.documentElement.lang === expected, expected);
   await page.waitForFunction(() => !document.getElementById('save-settings').disabled);
   assert.equal(JSON.parse(await fs.readFile(preferences, 'utf8')).locale, value);
-  const menu = await application.evaluate(() => globalThis.__dragonGirlApp.companion.testTrayMenuLabels ?? []);
+  const menu = await application.evaluate((_, changed) => {
+    const { companion } = globalThis.__dragonGirlApp;
+    return changed ? companion.testTrayMenuLabels : companion.buildMenu().items.map((item) => item.label);
+  }, before !== expected);
   const menuLabel = catalog.messages['companion.switch-companion'];
   assert.ok(menu.includes(menuLabel), `保存后托盘菜单应包含「${menuLabel}」，实际项目：${menu.join('、')}`);
 }
@@ -71,14 +80,14 @@ async function checkChangelog(page, language) {
   await page.locator('[data-tab="changelog"]').click();
   assert.equal(await page.locator('#title').textContent(), catalog.messages['changelog.title']);
   assert.equal(await page.locator('.release-entry').count(), RELEASE_DATES.length + 1);
-  assert.equal(await page.locator('.release-current .release-version').textContent(), 'v1.9.0');
+  assert.equal(await page.locator('.release-current .release-version').textContent(), 'v' + version);
   const previous = page.locator('.release-entry').nth(1);
-  assert.equal(await previous.locator('.release-version').textContent(), 'v1.8.11');
-  assert.equal(await previous.locator('time').getAttribute('datetime'), '2026-12-03T01:36:29Z');
-  assert.equal(await previous.locator('h2').textContent(), catalog.releases['1.8.11'][0]);
+  assert.equal(await previous.locator('.release-version').textContent(), previousTag);
+  assert.equal(await previous.locator('time').getAttribute('datetime'), previousDate);
+  assert.equal(await previous.locator('h2').textContent(), catalog.releases[previousVersion][0]);
   const link = previous.locator('.release-link');
-  assert.equal(await link.getAttribute('data-release-tag'), 'v1.8.11');
-  assert.equal(await link.getAttribute('aria-label'), catalog.messages['changelog.details'] + ' v1.8.11');
+  assert.equal(await link.getAttribute('data-release-tag'), previousTag);
+  assert.equal(await link.getAttribute('aria-label'), catalog.messages['changelog.details'] + ' ' + previousTag);
   assert.equal((await link.textContent()).trim(), '');
   assert.ok(await link.locator('svg').isVisible());
   assert.equal(await page.locator('.release-current .release-art').evaluate((art) => getComputedStyle(art, '::before').content), 'none');
@@ -126,8 +135,8 @@ async function checkReleaseIcon(page) {
       return dispatch(command, value);
     };
   });
-  await page.getByRole('button', { name: '查看发布说明 v1.8.11', exact: true }).press('Enter');
-  assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.dashboard.testOpenedRelease), 'v1.8.11');
+  await page.getByRole('button', { name: '查看发布说明 ' + previousTag, exact: true }).press('Enter');
+  assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.dashboard.testOpenedRelease), previousTag);
 }
 
 // 在两种系统动态效果设置下检查首次看到的卡片、日期和节点都直接呈现。
@@ -158,6 +167,18 @@ try {
   if (preview) await fs.mkdir(preview, { recursive: true });
   await fs.writeFile(preferences, JSON.stringify({ mode: 'desktop', notifications: false, motion: false }));
   const page = await launch();
+  // 没有语言字段的旧设置也要跟随系统，管理窗口和托盘应使用同一套词条。
+  const preferred = await application.evaluate(({ app }) => app.getPreferredSystemLanguages()[0] || app.getLocale());
+  const detected = systemLocaleFor(preferred, process.platform === 'linux' ? env : undefined);
+  const { messages } = languageFor(detected).catalog;
+  assert.equal(await page.locator('html').getAttribute('lang'), detected);
+  const initialMenu = await application.evaluate(() => globalThis.__dragonGirlApp.companion.buildMenu().items.map((item) => item.label));
+  assert.ok(initialMenu.includes(messages['companion.switch-companion']));
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator('[data-settings-tab="appearance"]').click();
+  assert.equal(await page.locator('#interface-language').inputValue(), SYSTEM_LOCALE);
+  assert.equal(await page.locator('#interface-language-value').textContent(), messages['language.system']);
+  await chooseLanguage(page, 'zh-CN');
   assert.deepEqual(await page.locator('.main-nav button').allTextContents().then((names) => names.map((name) => name.trim())),
     ['账户总览', '用量账本', '账号测智', '陪伴配置', '更新日志', '系统设置']);
   await checkChangelog(page, 'zh-CN');
@@ -197,9 +218,10 @@ try {
   const reopened = await launch();
   assert.equal(await reopened.locator('html').getAttribute('lang'), 'en-US');
   await chooseLanguage(reopened, 'zh-CN');
+  await chooseLanguage(reopened, SYSTEM_LOCALE, detected);
   assert.equal(JSON.parse(await fs.readFile(preferences, 'utf8')).motion, false);
   assert.deepEqual(errors, []);
-  console.log('时间轴静态显示、发布链接、六种语言的离线历史与切换均通过。');
+  console.log('跟随系统、手动语言持久化、时间轴静态显示、发布链接及六种语言离线历史均通过。');
 } finally {
   await application?.close().catch(() => {});
   await fs.rm(directory, { recursive: true, force: true });

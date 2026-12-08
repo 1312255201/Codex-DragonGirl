@@ -30,6 +30,9 @@ async function until(check, message) {
 // 每个显示比例使用独立进程和临时配置，实际执行 Electron 的缩放与字体排版。
 async function launch(scale) {
   const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_DATA_DIR: path.join(temporary, String(scale)) };
+  // 每个比例都用相同的中文文案检查气泡排版、单位和角色台词。
+  await fs.mkdir(env.DRAGONGIRL_DATA_DIR, { recursive: true });
+  await fs.writeFile(path.join(env.DRAGONGIRL_DATA_DIR, 'settings.json'), JSON.stringify({ locale: 'zh-CN' }));
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.DRAGONGIRL_MONITOR_TEST;
   application = await electron.launch({

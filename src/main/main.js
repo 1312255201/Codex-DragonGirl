@@ -1,5 +1,5 @@
 import { t } from '../shared/i18n.js';
-import { applyLanguage } from '../core/locales.js';
+import { applyLanguage, systemLocaleFor } from '../core/locales.js';
 import { ReleaseHistory } from '../core/release-history.js';
 import { app, protocol, net, dialog, shell } from 'electron';
 import path from 'node:path';
@@ -159,8 +159,11 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
         return new Response(source.body, { status: source.status, headers });
       });
       app.dock?.hide();
+      // 首次创建托盘、桌宠和管理窗口前解析系统语言，Linux 兼容 AppImage 审核的 C 环境。
+      const systemLocale = systemLocaleFor(app.getPreferredSystemLanguages()[0] || app.getLocale(),
+        process.platform === 'linux' ? process.env : undefined);
       const initialSettings = await new SettingsStore(app.getPath('userData')).load();
-      applyLanguage(initialSettings.locale);
+      applyLanguage(initialSettings.locale, systemLocale);
       startup = new StartupController({ app, root: ROOT, directory: app.getPath('userData'), testMode });
       if (!(await startup.start(initialSettings))) {
         startup.hostExit = true;
@@ -183,7 +186,7 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
         const updates = new AppUpdates({ current: app.getVersion(), directory: path.join(app.getPath('userData'), 'updates'),
           installed: process.platform === 'win32' && existsSync(path.join(path.dirname(process.execPath), 'Uninstall DragonGirl.exe')),
           fetch: fetchUpdateResource, markDownload: markUpdateDownload, openFile: openUpdateFile, openPage: (url) => shell.openExternal(url) });
-        dashboard = new Dashboard(monitor, companion, startup, updates, new ReleaseHistory(testMode ? null : fetchUpdateResource));
+        dashboard = new Dashboard(monitor, companion, startup, updates, new ReleaseHistory(testMode ? null : fetchUpdateResource), systemLocale);
         // 隔离桌面测试自行注入发布数据，正常启动及长期运行自动检测新版本。
         if (!testMode) updates.start();
         globalThis.__dragonGirlApp = { monitor, dashboard, companion, startup };
