@@ -750,11 +750,12 @@ try {
   await raise(host, cover);
   await expectStack(host, cover, false, false);
   const frontBeforeWave = systemState(host.child.pid).host.frontmost;
-  // 测试只记录本次特效窗口的原生鼠标穿透设置。
+  // 按原生窗口实例记录穿透设置，校验时读取这次实际显示的特效窗口。
   await application.evaluate(({ BrowserWindow }) => {
     const original = BrowserWindow.prototype.setIgnoreMouseEvents;
+    globalThis.__windowMouseIgnore = new WeakMap();
     BrowserWindow.prototype.setIgnoreMouseEvents = function (ignore, ...args) {
-      if (this.getTitle() === '祈祷震荡波') globalThis.__prayerWavePassesMouse = ignore;
+      globalThis.__windowMouseIgnore.set(this, ignore);
       return original.call(this, ignore, ...args);
     };
   });
@@ -763,7 +764,7 @@ try {
     const c = globalThis.__dragonGirlApp.companion;
     const window = c.prayerWave?.window;
     return window?.isVisible() && c.prayerWave.started && {
-      bounds: window.getBounds(), focusable: window.isFocusable(), mouse: globalThis.__prayerWavePassesMouse,
+      bounds: window.getBounds(), focusable: window.isFocusable(), mouse: globalThis.__windowMouseIgnore.get(window),
       bubble: c.bubbleVisible || c.windows.get('bubble').isVisible(), frame: c.followTarget,
       character: c.character, id: window.getMediaSourceId().split(':')[1],
     };
