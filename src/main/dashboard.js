@@ -672,9 +672,11 @@ export class Dashboard {
         : persist(value);
     }
     if (command === 'appearance') {
+      // 相同的值无需重算角色位置、停止手势或写入位置文件。
       if (Number.isFinite(value?.scale))
-        for (const pet of [this.primary, ...this.pets.values()]) pet.setScale(value.scale);
-      if (typeof value?.snapEnabled === 'boolean') {
+        for (const pet of [this.primary, ...this.pets.values()])
+          if (pet.state.scale !== value.scale) pet.setScale(value.scale);
+      if (typeof value?.snapEnabled === 'boolean' && this.primary.state.snapEnabled !== value.snapEnabled) {
         this.primary.state.snapEnabled = value.snapEnabled;
         this.primary.persist();
       }

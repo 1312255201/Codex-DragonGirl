@@ -129,8 +129,11 @@ try {
   await page.locator('#cancel-settings').click();
   await assertTheme(page, 'light');
 
+  // 模拟设置窗口打开后从原生菜单调整桌宠大小，保存主题不得写回表单里的旧值。
+  await application.evaluate(() => globalThis.__dragonGirlApp.companion.setScale(1.25));
   await choose(page, 'dark');
   await save(page, 'dark');
+  assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.companion.state.scale), 1.25);
   if (screenshots) {
     await fs.mkdir(screenshots, { recursive: true });
     await page.locator('#toast').evaluate((toast) => { toast.hidden = true; });

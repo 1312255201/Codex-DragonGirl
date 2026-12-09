@@ -922,6 +922,9 @@ function fillSettings(settings) {
   syncSnowControls(form);
   form.elements.scale.value = appearance?.scale || 1;
   form.elements.snapEnabled.checked = appearance?.snapEnabled ?? true;
+  // 以控件填入的值为草稿基线，保存别的设置时不会把旧的桌宠外观写回。
+  form.elements.scale.defaultValue = form.elements.scale.value;
+  form.elements.snapEnabled.defaultChecked = form.elements.snapEnabled.checked;
   $('#scale-label').textContent = `${Math.round(form.elements.scale.value * 100)}%`;
   $('#permission-status').textContent = state.screenPermission
     ? t('dashboard.window-information-access-granted')
@@ -1302,11 +1305,13 @@ async function start() {
     event.preventDefault();
     $('#save-settings').disabled = true;
     try {
+      // 只提交表单里真正修改的桌宠字段，避免改主题时重新摆放桌宠。
+      const { scale, snapEnabled } = event.currentTarget.elements;
+      const changes = {};
+      if (scale.value !== scale.defaultValue) changes.scale = scale.valueAsNumber;
+      if (snapEnabled.checked !== snapEnabled.defaultChecked) changes.snapEnabled = snapEnabled.checked;
       const settings = await call(replaceSettings ? 'replace-settings' : 'settings', readDraft());
-      appearance = await call('appearance', {
-        scale: Number($('#settings-form').elements.scale.value),
-        snapEnabled: $('#settings-form').elements.snapEnabled.checked,
-      });
+      if (Object.keys(changes).length) appearance = await call('appearance', changes);
       state.settings = settings;
       applySnowSettings(settings);
       // 让保存确认跟随新的语言，即使主进程的推送还在队列中。
