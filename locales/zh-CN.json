@@ -1,6 +1,11 @@
 {
   "name": "简体中文",
   "messages": {
+    "theme.title": "界面主题",
+    "theme.description": "选择后可预览，保存后记住设置。",
+    "theme.system": "跟随系统",
+    "theme.light": "浅色",
+    "theme.dark": "深色",
     "changelog.title": "更新日志",
     "changelog.github": "GitHub 发布记录",
     "changelog.current": "当前版本",
@@ -845,6 +850,12 @@
     "ui.tokens": "Tokens"
   },
   "releases": {
+    "1.9.2": [
+      "管理窗口支持深色模式",
+      "在「系统设置 → 外观 → 界面主题」可选择浅色、深色或跟随系统。",
+      "选择主题时可以立即预览，保存后下次打开管理窗口会沿用该选择。",
+      "macOS 的管理窗口标题栏也会随主题切换，并保留系统窗口按钮。"
+    ],
     "1.9.1": [
       "界面默认跟随系统，仓库说明改用英文首页",
       "中文系统默认显示简体或繁体中文，其他系统默认显示英文。AppImage 目录审核使用的 C 环境也会显示英文。",

@@ -719,8 +719,8 @@ export class Monitor extends EventEmitter {
     if (saved.locale !== previous.locale) this.emit('locale', saved.locale);
     if (saved.taskCheckSeconds !== previous.taskCheckSeconds) this.configureTaskWorker();
     if (!saved.subagentNotifications) this.subagentTaskNotices.length = 0;
-    // 只改界面语言、飘雪或任务提醒时，保存并推送偏好即可，无需重新扫描账本。
-    const independent = ['taskCheckSeconds', 'subagentNotifications', 'snowEnabled', 'snowSpeed', 'snowStyle', 'locale'];
+    // 只改界面或任务提醒时，保存并推送偏好即可，无需重新扫描账本。
+    const independent = ['taskCheckSeconds', 'subagentNotifications', 'snowEnabled', 'snowSpeed', 'snowStyle', 'locale', 'dashboardTheme'];
     const onlyIndependent = independent.some(key => previous[key] !== saved[key]) &&
       Object.keys(saved).every(key => independent.includes(key) || isDeepStrictEqual(previous[key], saved[key]));
     if (refreshUsage && !onlyIndependent) {

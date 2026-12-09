@@ -10,6 +10,28 @@ import { CLI_UNAVAILABLE, CLI_UNAVAILABLE_MESSAGE } from '../src/core/rpc.js';
 import { normalizeSettings } from '../src/core/settings.js';
 import { supportsNativeDesktop } from '../src/core/platform.js';
 
+// 单独保存主题只更新配置与快照，账本和实例发现继续按原来的调度运行。
+test('保存管理窗口主题不重扫账本或发现实例', async (t) => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'dg-monitor-theme-'));
+  const monitor = new Monitor(folder, { testMode: true });
+  t.after(async () => {
+    clearInterval(monitor.scanTimer);
+    await fs.rm(folder, { recursive: true, force: true });
+  });
+  monitor.settings = normalizeSettings(undefined, monitor.capabilities);
+  const publish = t.mock.method(monitor, 'publish', () => {});
+  const discover = t.mock.method(monitor, 'discover', async () => {});
+  monitor.worker = {
+    // 一旦发出配置消息就明确失败，覆盖旧实现的重扫分支。
+    postMessage() { assert.fail('保存主题发送了账本重新配置'); },
+  };
+
+  const saved = await monitor.saveSettings({ ...monitor.settings, dashboardTheme: 'dark' });
+  assert.equal(saved.dashboardTheme, 'dark');
+  assert.equal(publish.mock.callCount(), 1);
+  assert.equal(discover.mock.callCount(), 0);
+});
+
 // 可控的完成信号让并发测试无需依赖网络速度或固定等待时间。
 function gate() {
   let resolve;

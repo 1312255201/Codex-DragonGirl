@@ -65,11 +65,11 @@ Windows 请保留解压后的整个文件夹，程序需要旁边的运行时文
 
 ```sh
 # Ubuntu / Debian 系
-sudo apt install ./Codex-DragonGirl-1.9.1-Linux-x64.deb
+sudo apt install ./Codex-DragonGirl-1.9.2-Linux-x64.deb
 
 # AppImage 便携版
-chmod +x ./Codex-DragonGirl-1.9.1-Linux-x64.AppImage
-./Codex-DragonGirl-1.9.1-Linux-x64.AppImage
+chmod +x ./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
+./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
 ```
 
 Linux 支持独立桌面、角色互动、额度气泡、本机用量和任务提醒。额度查询使用已安装并登录的 Codex CLI。Wayland 会话使用 XWayland 运行龙娘。窗口跟随适用于 Windows 和 macOS。托盘图标取决于桌面环境，重复打开龙娘可以呼出已有实例的管理窗口。
@@ -92,6 +92,8 @@ v1.6.7 及更早版本需要先手动安装一次 v1.7.0。设置和账本保存
 3. **选择摆放方式。** 在「系统设置 → 外观」选择跟随窗口或独立桌面；右键角色可恢复位置、调整大小或进入管理界面。
 4. **选择或导入音效。** 在「系统设置 → 声音」为按下、松开和各类提醒分别选音，调整音量后保存。「音效库 → 导入音效」会默认选中整段录音，也可以拖动波形或输入起止时间，试听后保存选区。九段内置原声可离线播放。
 5. **查看用量与互动。** 连续轻点头像即可查看用量、听一句语录、收起气泡。点击托盘 / 菜单栏图标打开账户总览、用量账本和系统设置。
+
+在「系统设置 → 外观 → 界面主题」选择浅色、深色或跟随系统。管理窗口会立即预览，保存后下次打开时沿用这个选择。
 
 显示 / 隐藏主龙娘的快捷键：macOS 为 `⌘⌥⇧D`，Windows 为 `Ctrl+Alt+Shift+D`。也可使用右键菜单操作。
 

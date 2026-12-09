@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { languageFor, languageOptions, systemLocaleFor } from '../src/core/locales.js';
 import { SYSTEM_LOCALE } from '../src/shared/i18n.js';
 import { RELEASE_DATES } from '../src/shared/release-dates.js';
+import { DASHBOARD_THEMES } from '../src/shared/dashboard-theme.js';
 import { readReleaseVersion } from './release-payload.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -71,7 +72,19 @@ async function chooseLanguage(page, value, expected = value) {
     return changed ? companion.testTrayMenuLabels : companion.buildMenu().items.map((item) => item.label);
   }, before !== expected);
   const menuLabel = catalog.messages['companion.switch-companion'];
+  await checkThemeCopy(page, catalog.messages);
   assert.ok(menu.includes(menuLabel), `保存后托盘菜单应包含「${menuLabel}」，实际项目：${menu.join('、')}`);
+}
+
+// 从真实表单读取主题标签、帮助、每个选项和窗口标题，验证换语言时同步刷新。
+async function checkThemeCopy(page, messages) {
+  const trigger = page.locator('[data-select="interface-theme"]');
+  assert.equal(await page.locator('label[for="interface-theme"]').textContent(), messages['theme.title']);
+  assert.equal(await trigger.getAttribute('aria-describedby'), 'interface-theme-description');
+  assert.equal(await page.locator('#interface-theme-description').textContent(), messages['theme.description']);
+  const options = await page.locator('#interface-theme option').allTextContents();
+  assert.deepEqual(options, [messages['theme.system'], ...DASHBOARD_THEMES.map(({ label }) => messages[label])]);
+  assert.equal(await page.locator('.dashboard-titlebar span').textContent(), messages['ui.gpt-dragongirl-usage-manager']);
 }
 
 // 检查各语言的离线时间轴、新版本、正式链接和窄窗口。

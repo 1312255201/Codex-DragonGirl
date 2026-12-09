@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld(
     onMonitor: (listener) => subscribe('dg:monitor', listener),
     // 传递原生管理窗口可见性，渲染层只接收布尔状态。
     onDashboardVisibility: (listener) => subscribe('dg:dashboard-visibility', listener),
+    // 只有管理窗口会收到系统外观变化，用于刷新已选的跟随系统主题。
+    onDashboardSystemTheme: (listener) => subscribe('dg:dashboard-system-theme', listener),
     // 更新窗口只订阅主进程已经筛选的发布状态。
     onAppUpdate: (listener) => subscribe('dg:update-state', listener),
     onAccountTests: (listener) => subscribe('dg:account-tests', listener),

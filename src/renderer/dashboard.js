@@ -14,8 +14,11 @@ import { PRICE_DATE } from '../shared/pricing.js';
 import { AccountTestsView } from './account-tests.js';
 import { CompanionConfigView } from './companion-config.js';
 import { bindAppUpdates } from './app-updates.js';
+import { DASHBOARD_THEMES, SYSTEM_DASHBOARD_THEME } from '../shared/dashboard-theme.js';
+import { bindDashboardTheme } from './dashboard-theme.js';
 const bridge = window.dragonGirl,
   sound = new SoundEngine();
+const applyDashboardTheme = bindDashboardTheme(bridge.onDashboardSystemTheme);
 let state,
   draft,
   appearance,
@@ -898,6 +901,8 @@ function syncSnowControls(form) {
 // 表单草稿与已保存设置分离，试听不会提前保存。
 function fillSettings(settings) {
   draft = structuredClone(settings);
+  // 恢复、导入和默认值均由主进程规范化，再从草稿更新主题预览。
+  applyDashboardTheme(draft.dashboardTheme);
   replaceSettings = false;
   const form = $('#settings-form');
   for (const [key, value] of Object.entries(draft)) {
@@ -1133,6 +1138,7 @@ async function start() {
     applySnowSettings({ snowEnabled: false });
   }, { once: true });
   state = await call('snapshot');
+  applyDashboardTheme(state.settings.dashboardTheme, state.systemDarkMode);
   dashboardVisible ??= state.dashboardVisible;
   useLanguage(state.language);
   // 跟随系统使用界面译文，其余选项保留各自的本地语言名。
@@ -1142,6 +1148,14 @@ async function start() {
     systemOption,
     ...state.languages.map(({ locale, name }) => new Option(name, locale)),
   );
+  // 新增主题由注册表自动加入下拉框，国际化仍走通用页面翻译。
+  const themeOptions = [{ id: SYSTEM_DASHBOARD_THEME, label: 'theme.system' }, ...DASHBOARD_THEMES];
+  $('#interface-theme').replaceChildren(...themeOptions.map(({ id, label }) => {
+    const option = new Option('', id);
+    option.dataset.i18n = label;
+    return option;
+  }));
+  $('#interface-theme').value = state.settings.dashboardTheme;
   renderLanguage();
   enhanceSelects();
   // 仅展示当前系统可执行的窗口跟随和启动选项。
@@ -1279,6 +1293,8 @@ async function start() {
     });
   $('#settings-form').addEventListener('input', (event) => {
     markDirty();
+    // 即时预览主题，仍由现有表单保存来持久化偏好。
+    if (event.target.name === 'dashboardTheme') applyDashboardTheme(event.target.value);
     if (event.target.name === 'snowEnabled') syncSnowControls(event.currentTarget);
     if (event.target.type === 'range') updateRange(event.target);
   });
@@ -1381,4 +1397,8 @@ async function start() {
     }
   });
 }
-start().catch((error) => toast(t('dashboard.couldn-t-initialize-the-interface') + error.message));
+// 初始化失败时也打开页面的主题遮罩，让错误提示可见。
+start().catch((error) => {
+  applyDashboardTheme();
+  toast(t('dashboard.couldn-t-initialize-the-interface') + error.message);
+});

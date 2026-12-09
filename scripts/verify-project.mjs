@@ -25,8 +25,8 @@ else suite.push(
     .map((name) => [name, [`scripts/${name}.mjs`]]),
 );
 
-// 六语言运行时和长文本排版跟随各平台的图形验收，原生隐藏和最小化另由飘雪专项覆盖。
-suite.push(['i18n', ['scripts/i18n-smoke.mjs']], ['layout', ['scripts/layout-smoke.mjs']]);
+// 各平台验收主题切换、六语运行和长文本排版，原生隐藏和最小化另由飘雪专项覆盖。
+suite.push(['theme', ['scripts/theme-smoke.mjs']], ['i18n', ['scripts/i18n-smoke.mjs']], ['layout', ['scripts/layout-smoke.mjs']]);
 if (process.platform === 'darwin') suite.push(['sidebar-snow', ['scripts/sidebar-snow-smoke.mjs']]);
 
 // 桌面检查串行运行，避免测试窗口互抢焦点；独立检查失败后仍继续收集其他结果。

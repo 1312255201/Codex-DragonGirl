@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title data-i18n="ui.gpt-dragongirl-usage-manager"></title>
+    <link rel="stylesheet" href="dashboard-theme.css" />
     <link rel="stylesheet" href="dashboard.css" />
     <link rel="stylesheet" href="sound-library.css" />
     <link rel="stylesheet" href="account-tests.css" />
@@ -12,6 +13,10 @@
     <link rel="stylesheet" href="changelog.css" />
   </head>
   <body>
+    <!-- macOS 标题栏的可视文字复用窗口标题，原生按钮位于页面拖拽区之外。 -->
+    <div class="dashboard-titlebar" aria-hidden="true">
+      <span data-i18n="ui.gpt-dragongirl-usage-manager"></span>
+    </div>
     <aside class="sidebar">
       <div class="brand">
         <img class="brand-logo" src="../../assets/characters/codex-dragon-girl.png" data-i18n-alt="ui.gpt-dragongirl-logo" />
@@ -333,6 +338,16 @@
                     </div>
                     <div class="setting-control">
                       <select name="locale" id="interface-language"></select>
+                    </div>
+                  </div>
+                  <!-- 主题选项由管理窗口的主题注册表生成，切换时预览，保存后记住选择。 -->
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <label for="interface-theme" data-i18n="theme.title"></label>
+                      <p id="interface-theme-description" data-i18n="theme.description"></p>
+                    </div>
+                    <div class="setting-control">
+                      <select id="interface-theme" name="dashboardTheme" aria-describedby="interface-theme-description"></select>
                     </div>
                   </div>
                   <!-- 飘雪偏好沿用外观表单的草稿、保存和恢复默认流程。 -->

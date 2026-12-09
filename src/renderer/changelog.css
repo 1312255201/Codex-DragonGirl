@@ -1,12 +1,12 @@
 .changelog-actions button {
-  color: #664d94;
-  background: #fbf9ff;
-  border-color: #e2d9f2;
+  color: var(--accent-strong);
+  background: var(--accent-subtle);
+  border-color: var(--accent-border);
   transition: none;
 }
 .changelog-actions button:hover {
-  background: #f0eaf9;
-  border-color: #cec0e5;
+  background: var(--accent-soft);
+  border-color: var(--focus-border);
 }
 .release-timeline {
   --release-rail: 113px;
@@ -28,7 +28,7 @@
   content: '';
   inset: 0 auto -1px calc(var(--release-rail) - 1px);
   width: 2px;
-  background: #cfbcdf;
+  background: var(--decoration-line);
   pointer-events: none;
 }
 .release-entry:first-child::before {
@@ -40,18 +40,18 @@
 .release-date {
   text-align: right;
   padding: 25px 18px 0 0;
-  color: #6f647c;
+  color: var(--text-secondary);
   font-size: .88rem;
   line-height: 1.45;
 }
 .release-date strong {
-  color: #4c405b;
+  color: var(--text-body);
   display: block;
   font-weight: 650;
   font-size: 1rem;
 }
 .release-date small {
-  color: #786f84;
+  color: var(--text-secondary);
   font-size: .84rem;
 }
 .release-node {
@@ -61,31 +61,31 @@
   left: calc(var(--release-rail) - 6px);
   width: 12px;
   height: 12px;
-  border: 1px solid #937cbb;
+  border: 1px solid var(--focus-border);
   border-radius: 2px 7px 2px 7px;
   transform: rotate(45deg);
-  background: #f7f1ff;
+  background: var(--brand-background);
 }
 .release-current .release-node {
-  background: #9171c2;
+  background: var(--decoration-dot);
   box-shadow:
-    0 0 0 3px #a786d233,
-    0 0 9px 3px #ab82e65c;
+    0 0 0 3px var(--focus-glow),
+    0 0 9px 3px var(--decoration-glow);
 }
 .release-card {
-  border: 1px solid #e5e0eb;
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 21px 25px 19px;
   position: relative;
-  background: #fff;
+  background: var(--surface);
   min-width: 0;
   overflow: hidden;
 }
 .release-current .release-card {
   padding-block: 24px;
-  background: linear-gradient(116deg, #fff 11%, #f9f4ff 66%, #efe4fb);
-  border-color: #ded0f0;
-  box-shadow: 0 9px 26px #7652a510;
+  background: linear-gradient(116deg, var(--surface) 11%, var(--accent-subtle) 66%, var(--brand-background));
+  border-color: var(--accent-border);
+  box-shadow: 0 9px 26px var(--accent-shadow);
   min-height: 182px;
 }
 .release-header {
@@ -96,7 +96,7 @@
   margin: 0 0 8px;
 }
 .release-version {
-  color: #6d518f;
+  color: var(--accent-strong);
   font-size: .87rem;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
@@ -105,14 +105,14 @@
 .release-status {
   border-radius: 999px;
   padding: 2px 8px;
-  color: #5e4486;
-  background: #eaddf8;
+  color: var(--accent-strong);
+  background: var(--accent-selection);
   font-size: .78rem;
   line-height: 1.5;
 }
 .release-card h2 {
   margin: 0;
-  color: #322741;
+  color: var(--text);
   font-size: 1.27rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -129,7 +129,7 @@
   max-width: calc(100% - clamp(128px, 24%, 205px));
 }
 .release-notes {
-  color: #575164;
+  color: var(--text-body);
   line-height: 1.65;
   overflow-wrap: anywhere;
   margin-top: 9px;
@@ -144,7 +144,7 @@
   margin-top: 3px;
 }
 .release-notes li::marker {
-  color: #8d72b3;
+  color: var(--accent-muted);
 }
 .release-link {
   position: absolute;
@@ -156,7 +156,7 @@
   padding: 0;
   border-color: transparent;
   border-radius: 9px;
-  color: #7c659f;
+  color: var(--accent-muted);
   background: transparent;
   transition: none;
 }
@@ -166,9 +166,9 @@
   flex-basis: 17px;
 }
 .release-link:is(:hover, :focus-visible) {
-  border-color: #e8dff4;
-  color: #614485;
-  background: #f6f0fc;
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+  background: var(--accent-subtle);
 }
 .release-art {
   width: clamp(168px, 29%, 237px);
@@ -184,7 +184,7 @@
   font-size: 25px;
   top: 16%;
   right: 12%;
-  color: #a181bf;
+  color: var(--accent);
 }
 .release-art img {
   width: 100%;
@@ -194,7 +194,7 @@
   position: absolute;
   bottom: -12%;
   right: 4%;
-  filter: drop-shadow(0 8px 13px #9867b12b);
+  filter: drop-shadow(0 8px 13px var(--accent-shadow));
 }
 @media (max-width: 975px) {
   .release-timeline {

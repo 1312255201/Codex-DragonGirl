@@ -1,5 +1,6 @@
 import { t } from '../shared/i18n.js';
 import { clipFrames, encodeClipChunks } from '../shared/audio-clip.js';
+import { DASHBOARD_THEME_CHANGE } from './dashboard-theme.js';
 
 // 通过固定编号取得裁剪器控件。
 const $ = (id) => document.getElementById(id);
@@ -87,6 +88,19 @@ export class AudioEditor {
       if (this.drag) this.drag.rect = this.wave.getBoundingClientRect();
       if (this.buffer) this.draw();
     }).observe(this.wave);
+    this.readPalette();
+    // 主题改变时更新缓存，已打开的波形立即重画。
+    document.addEventListener(DASHBOARD_THEME_CHANGE, () => {
+      this.readPalette();
+      this.draw();
+    });
+  }
+
+  // 每个主题只解析一次画布颜色，拖动、精确裁剪和缩放都直接复用。
+  readPalette() {
+    const palette = getComputedStyle(this.wave);
+    this.waveInk = palette.getPropertyValue('--wave-ink').trim();
+    this.selectionInk = palette.getPropertyValue('--accent').trim();
   }
 
   // 先显示载入状态，取消后迟到的解码结果不会写进下一次编辑。
@@ -203,10 +217,10 @@ export class AudioEditor {
     ctx.clearRect(0, 0, width, height);
     // 拖动只更新颜色，选区边界经过同一根柱时仍能精确地分出灰色与紫色。
     const ink = ctx.createLinearGradient(0, 0, width, 0);
-    ink.addColorStop(this.start / duration, '#bab8c6');
-    ink.addColorStop(this.start / duration, '#7561ad');
-    ink.addColorStop(this.end / duration, '#7561ad');
-    ink.addColorStop(this.end / duration, '#bab8c6');
+    ink.addColorStop(this.start / duration, this.waveInk);
+    ink.addColorStop(this.start / duration, this.selectionInk);
+    ink.addColorStop(this.end / duration, this.selectionInk);
+    ink.addColorStop(this.end / duration, this.waveInk);
     ctx.fillStyle = ink;
     ctx.fill(this.bars);
     const position = (time) => 100 * time / duration;

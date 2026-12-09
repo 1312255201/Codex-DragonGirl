@@ -13,6 +13,7 @@ const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'dg-performance-'));
 const user = path.join(temporary, 'user');
 const home = path.join(user, '.codex');
 const timestamp = Date.parse('2026-11-02T02:00:00Z');
+const theme = process.env.DRAGONGIRL_AUDIT_THEME || 'light';
 let application;
 
 // 等待实际消息处理完成，以节点身份和工作次数判断优化，避免依赖机器快慢。
@@ -47,7 +48,8 @@ async function measure(applicationRoot, name) {
   await fs.mkdir(directory, { recursive: true });
   // 审查前后的截图与运行状态断言统一使用简体中文。
   await fs.writeFile(path.join(directory, 'settings.json'), JSON.stringify({
-    locale: 'zh-CN', mode: 'desktop', pinnedBubble: true, soundEnabled: false, eyeTracking: false, blinkEnabled: false, snowEnabled: false,
+    locale: 'zh-CN', dashboardTheme: theme, mode: 'desktop', pinnedBubble: true,
+    soundEnabled: false, eyeTracking: false, blinkEnabled: false, snowEnabled: false,
   }));
   const env = { ...process.env, DRAGONGIRL_TEST: '1', DRAGONGIRL_MONITOR_TEST: '1',
     DRAGONGIRL_DATA_DIR: directory, DRAGONGIRL_FIXTURE_HOME: user };
@@ -104,9 +106,21 @@ async function measure(applicationRoot, name) {
       });
       for (const id of ['accounts', 'metrics', 'overview-chart']) observer.observe(document.getElementById(id), { childList: true, subtree: true });
     });
-    await application.evaluate(() => {
-      const m = globalThis.__dragonGirlApp.monitor;
-      for (let index = 0; index < 10; index++) m.emit('update', m.snapshot());
+    const backgroundReads = await application.evaluate(() => {
+      const { monitor, dashboard: { window } } = globalThis.__dragonGirlApp;
+      const readColor = window.getBackgroundColor;
+      let count = 0;
+      // 在相同推送期间统计原生底色查询次数，验收后恢复真实方法。
+      window.getBackgroundColor = () => {
+        count++;
+        return readColor.call(window);
+      };
+      try {
+        for (let index = 0; index < 10; index++) monitor.emit('update', monitor.snapshot());
+        return count;
+      } finally {
+        window.getBackgroundColor = readColor;
+      }
     });
     await until(() => page.evaluate(() => window.__performance.updates >= 10), '重复推送没有送达渲染器');
     const dom = await page.evaluate(() => ({ removed: window.__performance.removed,
@@ -155,7 +169,7 @@ async function measure(applicationRoot, name) {
     const accountUpdated = /(?:^|\s)运行中/.test(await page.locator('.test-account-copy > .hint').textContent());
     console.log(`${name}：账号状态检查完成`);
     assert.deepEqual(errors, []);
-    return { pixels, dom, menuBuilds, bubbleUpdated, accountUpdated };
+    return { pixels, dom, menuBuilds, backgroundReads, bubbleUpdated, accountUpdated };
   } finally {
     await application?.close().catch(() => {});
     application = null;
@@ -176,10 +190,11 @@ try {
   assert.deepEqual(current.dom.retained, [true, true, true], '重复推送仍然替换未变化的节点');
   assert.equal(current.dom.removed, 0, '相同推送仍然重建卡片、指标或图表');
   assert.equal(current.menuBuilds, 0, '未变化的托盘菜单仍然反复构建');
+  assert.equal(current.backgroundReads, 0, '相同推送仍在读取原生窗口底色');
   assert.equal(current.bubbleUpdated, true, '常驻额度气泡没有更新');
   assert.equal(current.accountUpdated, true, '测智页运行状态没有更新');
   if (baseline) assert.equal(current.pixels, baseline.pixels, '优化前后管理页像素发生变化');
-  await fs.writeFile(path.join(artifacts, 'performance-report.json'), JSON.stringify({ passed: true, baseline, current }, null, 2));
+  await fs.writeFile(path.join(artifacts, 'performance-report.json'), JSON.stringify({ passed: true, theme, baseline, current }, null, 2));
   console.log('性能回归通过：十次相同推送零节点移除、零菜单重建，常驻气泡与账号状态及时更新。' + (baseline ? '审查前后管理页像素完全一致。' : ''));
 } finally {
   await application?.close().catch(() => {});

@@ -25,6 +25,9 @@ export class SelectControl {
     this.trigger.setAttribute('aria-haspopup', 'listbox');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.setAttribute('aria-controls', `${this.id}-list`);
+    // 自定义组合框继续引用表单中随语言更新的说明文字。
+    const description = select.getAttribute('aria-describedby');
+    if (description) this.trigger.setAttribute('aria-describedby', description);
     const label = select.labels?.[0];
     if (label) {
       label.id ||= `${this.id}-label`;

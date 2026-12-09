@@ -1,3 +1,5 @@
+import { DASHBOARD_THEME_CHANGE } from './dashboard-theme.js';
+
 // 三档速度共用同一批雪花，只改变动画时间的推进倍率。
 const speedRates = { slow: 0.5, normal: 1, fast: 2 };
 
@@ -34,7 +36,7 @@ export function bindSidebarSnow(canvas) {
   ];
   let buildup = 0.06;
   let elapsed = 0;
-  let width, height, timer, lastFrame, rate, style, windowVisible;
+  let width, height, timer, lastFrame, rate, style, windowVisible, snowColor;
   let disposed = false;
 
   // 用相邻采样点间的平滑曲线勾出雪面，只填充一次，整片积雪颜色一致。
@@ -58,7 +60,7 @@ export function bindSidebarSnow(canvas) {
     elapsed += seconds;
     const stage = stages.findLast(({ start }) => elapsed >= start);
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#bba6d6';
+    ctx.fillStyle = snowColor;
     ctx.strokeStyle = ctx.fillStyle;
     if (!reducedMotion.matches) {
       ctx.beginPath();
@@ -136,6 +138,12 @@ export function bindSidebarSnow(canvas) {
     }
   }
 
+  // 换主题只给现有雪花和积雪重新上色，粒子、画布尺寸及计时保持原样。
+  function refreshPalette() {
+    snowColor = getComputedStyle(canvas).getPropertyValue('--snow').trim();
+    if (windowVisible && !document.hidden && width > 0 && height > 0) paint(0);
+  }
+
   // 只处理已保存且实际发生变化的偏好，后台快照不会重建定时器或粒子。
   function configure(speed, nextStyle, visible) {
     const nextRate = speedRates[speed];
@@ -152,6 +160,7 @@ export function bindSidebarSnow(canvas) {
     clearInterval(timer);
     observer.disconnect();
     document.removeEventListener('visibilitychange', sync);
+    document.removeEventListener(DASHBOARD_THEME_CHANGE, refreshPalette);
     reducedMotion.removeEventListener('change', sync);
     flakes.length = 0;
     canvas.hidden = true;
@@ -159,9 +168,11 @@ export function bindSidebarSnow(canvas) {
   }
 
   canvas.hidden = false;
+  refreshPalette();
   const observer = new ResizeObserver(sync);
   observer.observe(canvas, { box: 'device-pixel-content-box' });
   document.addEventListener('visibilitychange', sync);
+  document.addEventListener(DASHBOARD_THEME_CHANGE, refreshPalette);
   reducedMotion.addEventListener('change', sync);
   return { configure, destroy };
 }

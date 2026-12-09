@@ -39,15 +39,22 @@ try {
   await verifyReleasePayload(root, path.join(imageApp, 'resources/app'), version, null);
 
   // 每个成品使用独立的测试进程。CI 再为它们分别创建 X11 会话，隔离原生鼠标和窗口焦点。
-  const smoke = path.join(root, 'scripts/linux-smoke.mjs');
   const useXvfb = process.argv.includes('--xvfb');
-  for (const application of [debApp, imageApp]) {
-    const args = [process.execPath, smoke, path.join(application, manifest.executable)];
+  const debExecutable = path.join(debApp, manifest.executable);
+  const cases = [
+    ['linux-smoke.mjs', [debExecutable]],
+    ['linux-smoke.mjs', [path.join(imageApp, manifest.executable)]],
+    // 两份成品的代码已逐文件核对，主题生命周期在解包后的 Debian 成品验收一次。
+    ['theme-smoke.mjs', []],
+  ];
+  const env = { ...process.env, DRAGONGIRL_TEST_EXECUTABLE: debExecutable };
+  for (const [script, scriptArgs] of cases) {
+    const args = [process.execPath, path.join(root, 'scripts', script), ...scriptArgs];
     const [command, ...parameters] = useXvfb
       ? ['xvfb-run', '-a', '-s', '-screen 0 1440x900x24 -dpi 96', 'dbus-run-session', '--',
         'sh', '-c', 'openbox & exec "$@"', 'sh', ...args]
       : args;
-    execFileSync(command, parameters, { cwd: root, stdio: 'inherit', timeout: 90_000 });
+    execFileSync(command, parameters, { cwd: root, env, stdio: 'inherit', timeout: 90_000 });
   }
   console.log('Linux 成品的摘要、包内版本、运行文件及桌面冒烟验证通过。');
 } finally {

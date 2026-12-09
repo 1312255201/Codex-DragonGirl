@@ -8,6 +8,7 @@ import { DEFAULT_DRAGON_EYE_COLOR, dragonHairstyle, dragonOutfit, parseDragonEye
 import { kannaOutfit } from '../shared/kanna-outfits.js';
 import { maroOutfit } from '../shared/maro-outfits.js';
 import { desktopCapabilities } from './platform.js';
+import { DEFAULT_DASHBOARD_THEME, normalizeDashboardTheme } from '../shared/dashboard-theme.js';
 
 // 旧预设迁移为相近的自选色，让现有偏好在精简选项后仍可恢复。
 const LEGACY_DRAGON_EYE_COLORS = new Map([
@@ -21,6 +22,7 @@ export const SOUND_EVENTS = ['press', 'release', 'complete', 'error', 'question'
 export const DEFAULT_SETTINGS = Object.freeze({
   version: 1,
   locale: SYSTEM_LOCALE,
+  dashboardTheme: DEFAULT_DASHBOARD_THEME,
   mode: 'follow',
   snowEnabled: true,
   snowSpeed: 'normal',
@@ -110,6 +112,7 @@ export function normalizeSettings(value = {}, { nativeDesktop = true, startupSup
   ])
     if (typeof v[key] === 'boolean') d[key] = v[key];
   d.locale = normalizeLocale(v.locale);
+  d.dashboardTheme = normalizeDashboardTheme(v.dashboardTheme);
   // 旧版登录自启只迁移到原来的行为，不替用户开启新的 Codex 联动。
   d.startupMode = ['manual', 'login', 'codex'].includes(v.startupMode)
     ? v.startupMode : v.launchAtLogin === true ? 'login' : 'manual';

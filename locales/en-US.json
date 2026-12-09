@@ -1,6 +1,11 @@
 {
   "name": "English",
   "messages": {
+    "theme.title": "Interface theme",
+    "theme.description": "Preview your choice, then save it.",
+    "theme.system": "Follow system",
+    "theme.light": "Light",
+    "theme.dark": "Dark",
     "changelog.title": "Changelog",
     "changelog.github": "GitHub Releases",
     "changelog.current": "Current version",
@@ -845,6 +850,12 @@
     "ui.tokens": "Tokens"
   },
   "releases": {
+    "1.9.2": [
+      "Dark mode for the management window",
+      "Go to System Settings → Appearance → Interface theme to choose Light, Dark or Follow system.",
+      "Preview the theme as you choose it, then save it for the next time you open the management window.",
+      "On macOS, the title bar follows the same theme and keeps the native window controls."
+    ],
     "1.9.1": [
       "System language defaults and English project documentation",
       "DragonGirl now defaults to Chinese on Chinese-language systems and English elsewhere. The AppImage catalog's C locale also opens in English.",

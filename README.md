@@ -57,11 +57,11 @@ Run one of these from the download directory. Substitute the version you downloa
 
 ```sh
 # Ubuntu / Debian
-sudo apt install ./Codex-DragonGirl-1.9.1-Linux-x64.deb
+sudo apt install ./Codex-DragonGirl-1.9.2-Linux-x64.deb
 
 # Portable AppImage
-chmod +x ./Codex-DragonGirl-1.9.1-Linux-x64.AppImage
-./Codex-DragonGirl-1.9.1-Linux-x64.AppImage
+chmod +x ./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
+./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
 ```
 
 Linux supports standalone desktop mode, character interactions, quota bubbles, local usage, and task alerts. Quota checks use an installed Codex CLI that is already signed in. On Wayland, run the app through XWayland. Window following is available on Windows and macOS. Tray availability depends on your desktop environment, and launching the app again opens the existing manager.
@@ -84,6 +84,8 @@ If you are on v1.6.7 or older, first install v1.7.0 manually. Upgrades reuse the
 3. In **System Settings → Appearance**, choose a window-following or standalone desktop mode. Right-click the character to reset its position, resize it, or open the manager.
 4. In **System Settings → Sound**, choose sounds for press, release, and alerts. To import a clip, open **Sound library → Import sound**, select a region on the waveform or enter start and end times, preview it, and save.
 5. Tap the character to cycle between usage, dialogue, and closing the bubble. Click the tray or menu-bar icon for Account Overview, Usage Ledger, and System Settings.
+
+Choose **Light**, **Dark**, or **Follow system** in **System Settings → Appearance → Interface theme**. The management window previews the choice immediately. Save to use it the next time you open the window.
 
 Show or hide DragonGirl with `⌘⌥⇧D` on macOS or `Ctrl+Alt+Shift+D` on Windows. The context menu offers the same control.
 

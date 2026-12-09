@@ -54,8 +54,10 @@ function observeSnow() {
   for (const [method, change] of [['addEventListener', 1], ['removeEventListener', -1]]) {
     const original = EventTarget.prototype[method];
     EventTarget.prototype[method] = function(type, callback, ...args) {
-      if (callback?.name === 'sync' && ((this === document && type === 'visibilitychange') ||
-          (this instanceof MediaQueryList && type === 'change'))) data.listeners += change;
+      if ((callback?.name === 'sync' && ((this === document && type === 'visibilitychange') ||
+          (this instanceof MediaQueryList && type === 'change'))) ||
+          (callback?.name === 'refreshPalette' && this === document && type === 'dashboard-theme-change'))
+        data.listeners += change;
       return original.call(this, type, callback, ...args);
     };
   }
@@ -211,7 +213,10 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForFunction(() => window.snowAudit.frames > 1);
   // 给隔离测试窗口明确的标题，便于同时运行正常的已安装应用。
-  await app.evaluate(() => globalThis.__dragonGirlApp.dashboard.window.setTitle('飘雪性能测试（临时数据）'));
+  await page.evaluate(() => {
+    document.title = '飘雪性能测试（临时数据）';
+    document.querySelector('.dashboard-titlebar span').textContent = document.title;
+  });
   await save(true, 'fast', 'crystals');
   await page.locator('.brand').screenshot({ path: path.join(artifacts, 'crystals.png') });
   // 取消草稿不能更改正在运行的动画，也不能覆盖已经保存的选项。

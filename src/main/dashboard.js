@@ -2,7 +2,7 @@ import { applyLanguage, languageFor, languageOptions } from '../core/locales.js'
 import { releaseUrl } from '../shared/releases.js';
 import { locale, t } from '../shared/i18n.js';
 import { verifyAudioLibrary, downloadAudioLibrary } from '../core/audio-library-store.js';
-import { BrowserWindow, ipcMain, dialog, app, Notification, nativeImage, screen, powerMonitor, shell } from 'electron';
+import { BrowserWindow, ipcMain, dialog, app, Notification, nativeImage, nativeTheme, screen, powerMonitor, shell } from 'electron';
 import { importAudioClip, listAudioClips, renameAudioClip, resolveClipFolder } from '../core/custom-audio-store.js';
 import fs from 'node:fs/promises';
 import { on } from 'node:events';
@@ -22,6 +22,7 @@ import { CHARACTERS } from '../shared/characters.js';
 import { DRAGON_GEAR, parseDragonEyeColor } from '../shared/dragon-gear.js';
 import { kannaOutfit } from '../shared/kanna-outfits.js';
 import { findMaroOutfit } from '../shared/maro-outfits.js';
+import { resolveDashboardTheme } from '../shared/dashboard-theme.js';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DASHBOARD_URL = 'dragon://app/src/renderer/dashboard.html';
 // 用量气泡沿用自己的紧凑数字精度，同一进程中的多个角色共用格式器。
@@ -125,9 +126,13 @@ export class Dashboard {
       for (const pet of [this.primary, ...this.pets.values()]) pet.updateLanguage(language);
     });
     monitor.on('update', (snapshot) => {
+      // 数据刷新通常不改变外观，只有已保存的主题变化时才读取原生窗口底色。
+      const themeChanged = this.latest?.settings.dashboardTheme !== snapshot.settings.dashboardTheme;
       this.latest = snapshot;
-      if (this.window && !this.window.isDestroyed())
+      if (this.window && !this.window.isDestroyed()) {
+        if (themeChanged) this.syncWindowBackground();
         this.window.webContents.send('dg:monitor', snapshot);
+      }
       void this.updatePets().catch((error) => console.error('同步角色失败：', error.message));
     });
     monitor.on('windows', () => this.follow());
@@ -173,6 +178,14 @@ export class Dashboard {
       window.setBounds({ x, y, width, height });
   }
 
+  // 原生窗口底色跟随后续启动要用的已保存主题，覆盖加载和重载时的首帧。
+  syncWindowBackground() {
+    const window = this.window;
+    if (!window || window.isDestroyed()) return;
+    const { background } = resolveDashboardTheme(this.monitor.settings.dashboardTheme, nativeTheme.shouldUseDarkColors);
+    if (window.getBackgroundColor().toLowerCase() !== background) window.setBackgroundColor(background);
+  }
+
   // 连续点击托盘时共用一次页面加载；最小化的管理窗口先恢复，再请求键盘焦点。
   async open() {
     if (this.stopping) return;
@@ -190,13 +203,16 @@ export class Dashboard {
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const area = display.workArea;
     const width = Math.min(1160, area.width), height = Math.min(820, area.height);
+    const theme = resolveDashboardTheme(this.monitor.settings.dashboardTheme, nativeTheme.shouldUseDarkColors);
     const window = this.window = new BrowserWindow({
       x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2),
       width, height, minWidth: Math.min(880, area.width), minHeight: Math.min(660, area.height),
       title: t('ui.gpt-dragongirl-usage-manager'),
+      // macOS 保留原生窗口按钮，由管理页面绘制标题栏并使用系统给出的安全区。
+      ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', titleBarOverlay: true } : {}),
       // X11 任务栏即使未找到启动器，也能从实际窗口取得龙娘图标。
       ...(process.platform === 'linux' ? { icon: path.join(ROOT, LINUX_APP_ICON) } : {}),
-      backgroundColor: '#f5f4fa',
+      backgroundColor: theme.background,
       show: false,
       webPreferences: {
         preload: path.join(ROOT, 'src/main/preload.cjs'),
@@ -228,9 +244,17 @@ export class Dashboard {
     });
     screen.on('display-removed', fit);
     screen.on('display-metrics-changed', fit);
+    // 用同一份系统外观同步原生底色和管理页面，事件仅发给当前窗口。
+    const publishSystemTheme = () => {
+      this.syncWindowBackground();
+      if (!window.webContents.isDestroyed())
+        window.webContents.send('dg:dashboard-system-theme', nativeTheme.shouldUseDarkColors);
+    };
+    nativeTheme.on('updated', publishSystemTheme);
     window.once('closed', () => {
       screen.removeListener('display-removed', fit);
       screen.removeListener('display-metrics-changed', fit);
+      nativeTheme.removeListener('updated', publishSystemTheme);
       if (this.window === window) { this.window = null; this.opening = null; }
     });
     this.opening = window.loadURL(DASHBOARD_URL).then(async () => {
@@ -616,6 +640,7 @@ export class Dashboard {
       appearance: this.primary.state,
       appVersion: app.getVersion(),
       dashboardVisible: !!this.window?.isVisible() && !this.window.isMinimized(),
+      systemDarkMode: nativeTheme.shouldUseDarkColors,
       language: languageFor(locale),
       languages: languageOptions(),
     };
