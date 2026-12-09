@@ -13,10 +13,10 @@
   max-width: 100%;
   min-height: 44px;
   padding: 4px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--gear-chooser-border);
   border-radius: 999px;
-  background: var(--accent-subtle);
-  color: var(--text-body);
+  background: var(--gear-card-surface);
+  color: var(--gear-card-text);
   font-size: 13px;
   font-weight: 650;
   line-height: 17px;
@@ -38,34 +38,14 @@
   object-fit: contain;
 }
 .companion-chooser button:hover {
-  border-color: var(--accent-border);
-  background: var(--control-hover);
+  border-color: var(--gear-chooser-hover-border);
+  background: var(--gear-chooser-hover);
 }
 .companion-chooser button[aria-pressed='true'] {
   box-shadow: 0 2px 6px var(--gear-highlight-shadow);
 }
 .companion-chooser button[aria-pressed='true'] img {
   box-shadow: 0 0 0 1px var(--gear-highlight-border);
-}
-#dragon-config {
-  --gear-identity: var(--accent);
-  --rail: color-mix(in oklab, var(--gear-identity) 60%, var(--surface));
-  --rail-active: var(--gear-identity);
-  --rail-dot-active: color-mix(in oklab, var(--gear-identity) 74%, var(--surface));
-  --gear-border: color-mix(in oklab, var(--gear-identity) 30%, var(--surface));
-  --gear-highlight-border: color-mix(in oklab, var(--gear-identity) 66%, var(--surface));
-  --gear-highlight-fill: color-mix(in oklab, var(--gear-identity) 14%, var(--surface));
-  --gear-highlight-text: color-mix(in oklab, var(--gear-identity) 46%, var(--text));
-  --gear-highlight-shadow: color-mix(in srgb, var(--gear-identity) 18%, transparent);
-}
-#dragon-config[data-character='maro'] {
-  --gear-identity: var(--gear-maro);
-}
-#dragon-config[data-character='kokkoro'] {
-  --gear-identity: var(--gear-kokkoro);
-}
-#dragon-config[data-character='kanna'] {
-  --gear-identity: var(--gear-kanna);
 }
 .dragon-wardrobe {
   display: grid;
@@ -97,8 +77,8 @@
   padding: 7px 5px;
   border: 1px solid var(--gear-border);
   border-radius: 13px;
-  background: var(--accent-subtle);
-  color: var(--text-body);
+  background: var(--gear-card-surface);
+  color: var(--gear-card-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
@@ -109,8 +89,8 @@
 .dragon-slot {
   position: relative;
   min-height: 92px;
-  border-color: var(--gear-border);
-  box-shadow: 0 5px 14px var(--accent-shadow);
+  border-color: var(--gear-slot-border);
+  box-shadow: 0 5px 14px var(--gear-slot-shadow);
   cursor: pointer;
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
@@ -129,7 +109,7 @@
   inset-inline: auto 100%;
 }
 .dragon-slot-link circle {
-  fill: var(--surface);
+  fill: var(--gear-rail-dot);
 }
 .companion-chooser button[aria-pressed='true'],
 .dragon-slot:is(:hover, [aria-expanded='true']) {
@@ -142,7 +122,7 @@
 }
 .companion-chooser button[aria-pressed='true']:focus-visible,
 .dragon-slot:focus-visible {
-  outline-color: var(--gear-highlight-border);
+  outline-color: var(--gear-focus-border);
 }
 .dragon-slot:hover .dragon-slot-link,
 .dragon-slot[aria-expanded='true'] .dragon-slot-link {
@@ -174,7 +154,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 0 7px var(--decoration-glow));
+  filter: drop-shadow(0 0 7px var(--gear-portrait-glow));
 }
 .dragon-gear-picker {
   --gear-option-width: 112px;
@@ -233,35 +213,35 @@
   height: var(--outfit-page-size);
   min-height: 0;
   padding: 0;
-  color: var(--accent-muted);
-  background: var(--accent-subtle);
-  border-color: var(--gear-border);
+  color: var(--gear-page-text);
+  background: var(--gear-card-surface);
+  border-color: var(--gear-slot-border);
   border-radius: 50%;
 }
 .dragon-gear-picker[data-paged] .dragon-outfit-page {
   display: inline-flex;
 }
 .dragon-outfit-page[aria-disabled='false']:hover {
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-  border-color: var(--focus-border);
+  color: var(--gear-page-hover-text);
+  background: var(--gear-page-hover-fill);
+  border-color: var(--gear-page-hover-border);
 }
 .dragon-outfit-page[aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
 }
 .dragon-gear-option[data-selected] {
-  border-color: var(--gear-highlight-border);
-  background: var(--gear-highlight-fill);
+  border-color: var(--gear-choice-border);
+  background: var(--gear-choice-selected-fill);
   color: var(--gear-highlight-text);
-  box-shadow: inset 0 0 0 1px var(--gear-border), 0 4px 12px var(--gear-highlight-shadow);
+  box-shadow: inset 0 0 0 1px var(--gear-choice-inset), 0 4px 12px var(--gear-choice-shadow);
 }
 .dragon-color-picker {
   position: relative;
   cursor: pointer;
 }
 .dragon-gear-option:is(button, .dragon-color-picker):hover {
-  border-color: var(--gear-highlight-border);
+  border-color: var(--gear-choice-border);
   background: var(--gear-highlight-fill);
 }
 .dragon-color-picker:has(input:focus-visible) {
@@ -285,7 +265,7 @@
   margin-block: 9px;
   border: 2px solid var(--surface);
   border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--control-border-hover);
+  box-shadow: 0 0 0 1px var(--gear-swatch-ring);
 }
 .dragon-gear-swatch {
   position: absolute;
@@ -295,7 +275,7 @@
   height: 14px;
   border: 2px solid var(--surface);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--control-border-hover);
+  box-shadow: 0 0 0 1px var(--gear-swatch-ring);
 }
 @media (prefers-reduced-motion: reduce) {
   .dragon-slot { transition: none; }
