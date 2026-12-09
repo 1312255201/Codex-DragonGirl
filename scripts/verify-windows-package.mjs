@@ -56,15 +56,15 @@ try {
   ];
   // 半身角色分别运行，避免两套窗口、动画与换装用例共用一个计时器。
   const portrait = 'portrait-interaction-smoke.mjs';
-  const cases = [...scripts.map(script => [script]), [portrait, 'kokkoro'], [portrait, 'kanna']];
+  // Windows 用同一个便携包分别验收额度重置卡和公开重置检测。
+  const cases = [...scripts.map(script => script === 'app-smoke.mjs' ? [script, '--reset-tooltip-only'] : [script]),
+    ['app-smoke.mjs', '--reset-tracker-only'], [portrait, 'kokkoro'], [portrait, 'kanna']];
   for (const [script, ...parameters] of cases) {
     const label = [script, ...parameters].join(' ');
     console.log(`验收 ${label}`);
     // 含多次原生窗口启动和取样的用例沿用整套项目检查的四分钟时限。
     const timeout = script === 'dragon-config-smoke.mjs' || script === portrait ? 240000 : 120000;
-    // Windows 复用五实例重置卡用例，完整应用用例中的 macOS CLI 夹具仅在 Mac 上运行。
     const args = [path.join(root, 'scripts', script), ...parameters];
-    if (script === 'app-smoke.mjs') args.push('--reset-tooltip-only');
     const result = spawnSync(process.execPath, args, {
       env, encoding: 'utf8', timeout,
     });
@@ -82,6 +82,7 @@ try {
   report.checks.push('另存为期间隐藏角色并在取消后恢复', 'Codex 失焦后单击角色仍可打开气泡');
   report.checks.push('NSIS 安装包 SHA-256', '更新提示、下载校验、关闭弹窗后继续下载与安装操作');
   report.checks.push('重置卡悬停、滚动跟随、键盘访问、滚出视口与后台刷新');
+  report.checks.push('公开重置检测、方格日历、双语公告及窄窗内部滚动');
   report.checks.push('三分钟音效导入、波形裁剪与播放、修复及升级后保留音效分配');
   report.checks.push('主题切换、保存重启与桌宠外观隔离');
   await fs.writeFile(path.join(output, 'verification-Windows-x64.json'), JSON.stringify(report, null, 2));

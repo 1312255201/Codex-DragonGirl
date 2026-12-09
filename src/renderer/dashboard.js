@@ -1,6 +1,7 @@
 import { DEFAULT_BUBBLE_TEMPLATE, SYSTEM_LOCALE, diagnosticText, locale, t, useLanguage } from '../shared/i18n.js';
 import { translateDocument } from './i18n-dom.js';
 import { ChangelogView } from './changelog.js';
+import { ResetTrackerView } from './reset-tracker.js';
 import { bindSidebarSnow } from './sidebar-snow.js';
 import { eventAudioId } from '../shared/audio-library.js';
 import { SoundLibraryView } from './sound-library.js';
@@ -37,7 +38,7 @@ let state,
   tooltipTarget;
 const THREAD_PAGE_SIZE = 20;
 const accountCards = new Map();
-let accountTests, companionConfig, soundLibrary, changelog, paintUpdate;
+let accountTests, companionConfig, soundLibrary, changelog, resetTracker, paintUpdate;
 let sidebarSnow, dashboardVisible;
 let indexedReport, threadChildren;
 const $ = (selector) => document.querySelector(selector);
@@ -146,6 +147,7 @@ const pageTitles = {
   usage: ['ui.usage-ledger', 'dashboard.view-local-usage-by-date-instance-and'],
   'account-tests': ['ui.account-tests', 'dashboard.compare-answers-from-multiple-accounts-using-the'],
   'dragon-config': ['ui.companion-setup', 'dashboard.switch-companions-and-customize-their-appearance'],
+  'reset-tracker': ['resets.title', 'resets.subtitle'],
   changelog: ['changelog.title'],
   settings: ['ui.system-settings', 'dashboard.manage-appearance-sounds-language-and-statistics'],
 };
@@ -158,10 +160,11 @@ function renderPageHeader() {
   $('#subtitle').textContent = subtitle ? t(subtitle) : '';
   $('#toggle-filter').hidden = activeTab !== 'usage';
   const history = activeTab === 'changelog';
-  const hideUsageStatus = history || activeTab === 'dragon-config';
+  const hideUsageStatus = history || activeTab === 'dragon-config' || activeTab === 'reset-tracker';
   $('.header-actions').hidden = hideUsageStatus;
   $('.page-footer').hidden = hideUsageStatus;
   $('#changelog-actions').hidden = !history;
+  $('#reset-actions').hidden = activeTab !== 'reset-tracker';
   $('#index-state').hidden = hideUsageStatus || !$('#index-state').textContent;
 }
 
@@ -186,6 +189,7 @@ function switchTab(tab) {
   if (tab === 'usage') void loadReport();
   if (tab === 'account-tests') void accountTests.open().catch(() => {});
   if (tab === 'dragon-config') companionConfig.open(state.settings);
+  resetTracker?.setActive(tab === 'reset-tracker');
   if (tab === 'changelog') void changelog.open();
   if (tab === 'settings') {
     if (!draft) fillSettings(state.settings);
@@ -607,7 +611,7 @@ function renderMonitorStatus() {
       : progress.errors?.length
         ? t('dashboard.unreadable-logs-export-diagnostics-for-details', { 0: progress.errors.length })
         : '');
-  $('#index-state').hidden = ['dragon-config', 'changelog'].includes(activeTab) || !$('#index-state').textContent;
+  $('#index-state').hidden = ['dragon-config', 'reset-tracker', 'changelog'].includes(activeTab) || !$('#index-state').textContent;
 }
 // 选择列表更新时保留用户的筛选，不把前台实例变化当作筛选切换。
 function updateSelect(selector, values, first) {
@@ -653,6 +657,7 @@ function receive(next) {
   renderRefresh();
   accountTests?.updateAccounts();
   if (activeTab === 'dragon-config') companionConfig.update(state.settings);
+  resetTracker?.setTimezone(state.settings.timezone);
   updateSelect(
     '#filter-home',
     state.instances.map((i) => [i.id, instanceLabel(i, state.settings)]),
@@ -1119,6 +1124,7 @@ function changeLanguage(language) {
   updateFilterButton();
   if (report) renderReport();
   if (activeTab === 'changelog') changelog.render();
+  if (activeTab === 'reset-tracker') resetTracker.render();
   paintUpdate();
   accountTests.translate();
   companionConfig.translate();
@@ -1166,6 +1172,8 @@ async function start() {
   $('#startup-setting').hidden = !state.startupSupported;
   $('#app-version').textContent = `v${state.appVersion}`;
   changelog = new ChangelogView($('#changelog'), state.appVersion, bridge.command);
+  resetTracker = new ResetTrackerView($('#reset-tracker'), call, state.settings.timezone, state.resetReminders);
+  bridge.onResetTracker((snapshot) => resetTracker.receive(snapshot));
   paintUpdate = bindAppUpdates(bridge, call);
   soundLibrary = new SoundLibraryView({ call, importClip: bridge.importAudioClip, toast, engine: sound, settings: readDraft,
     change: () => { if (draft && activeTab === 'settings' && activeSettingsTab === 'sound') renderSoundSettings(); } });

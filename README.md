@@ -34,6 +34,7 @@ DragonGirl is a desktop companion and a **dashboard for Codex quotas and local u
 - **Dialogue and sounds.** Tap once for usage, again for dialogue, and a third time to close. You can also click the open bubble for the last two steps. DragonGirl has 50 everyday lines, and Maro, Kokkoro, and Kanna each have 24. Each companion has 10 additional task lines. Assign sounds and volume per event, set quiet hours, or add your own audio clips.
 - **Accounts, local ledger, and tests.** Discover default and Cockpit instance folders or add a folder manually. Shared-account quotas are marked. The ledger includes date, instance, model, and source filters, a model breakdown, a yearly heatmap, session details, and CSV or JSON export. Account tests compare the same prompt across accounts and support shared models, reasoning effort, concurrency, cancellation, previews, and local history.
 - **Task and budget alerts.** Task notifications read session logs independently of the ledger. The default check interval is 2 seconds, adjustable from 2–60 seconds in **System Settings → Sound**. Optional subagent completion alerts are shown individually and give main tasks priority. Low quota, token budget, and estimated-cost alerts are also available.
+- **Reset tracker.** See public Codex reset statistics, a calendar, and announcements. Use **Refresh** to check for new posts and **System Settings → Sound** to enable Tibo alerts. [Data from Codex Resets](https://codex-resets.com/)
 - **Local data.** Settings and statistics stay on this device. You can import or export settings, back up the ledger, and rebuild the index.
 
 ## Download and install
@@ -57,11 +58,11 @@ Run one of these from the download directory. Substitute the version you downloa
 
 ```sh
 # Ubuntu / Debian
-sudo apt install ./Codex-DragonGirl-1.9.2-Linux-x64.deb
+sudo apt install ./Codex-DragonGirl-1.9.3-Linux-x64.deb
 
 # Portable AppImage
-chmod +x ./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
-./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
+chmod +x ./Codex-DragonGirl-1.9.3-Linux-x64.AppImage
+./Codex-DragonGirl-1.9.3-Linux-x64.AppImage
 ```
 
 Linux supports standalone desktop mode, character interactions, quota bubbles, local usage, and task alerts. Quota checks use an installed Codex CLI that is already signed in. On Wayland, run the app through XWayland. Window following is available on Windows and macOS. Tray availability depends on your desktop environment, and launching the app again opens the existing manager.

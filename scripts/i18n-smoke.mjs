@@ -24,6 +24,55 @@ delete env.ELECTRON_RUN_AS_NODE;
 const errors = [];
 let application;
 
+// 五种公开来源覆盖六种界面语言，港繁与台繁复用同一套公告译文。
+const resetSamples = {
+  en: ['Current status', 'Resets', 'Avg. reset interval', 'Longest wait', '6 days ago', '5.9d', '67.7d', 'The reset is complete.'],
+  'zh-CN': ['当前状态', '重置次数', '平均重置间隔', '最长等待', '6天前', '5.9天', '67.7天', '重置已完成。'],
+  'zh-TW': ['目前狀態', '重置次數', '平均重置間隔', '最長等待', '6 天前', '5.9天', '67.7天', '重設已完成。'],
+  ja: ['現在の状況', 'リセット数', '平均リセット間隔', '最長待ち時間', '6 日前', '5.9日', '67.7日', 'リセットが完了しました。'],
+  ko: ['현재 상태', '리셋 횟수', '평균 리셋 간격', '최장 대기', '6일 전', '5.9일', '67.7일', '리셋이 완료되었습니다.'],
+};
+
+// 保留真实 IPC、语言切换与页面渲染入口，只给来源站应答安排隔离样本。
+async function mockResetSource() {
+  await application.evaluate((_, samples) => {
+    const { resets } = globalThis.__dragonGirlApp.dashboard;
+    resets.fetch = async (url) => {
+      const { pathname, searchParams } = new URL(url);
+      const language = pathname.endsWith('.md') ? pathname.slice(1, -3).replace(/^index$/, 'en') : searchParams.get('locale') || 'en';
+      const [heading, count, average, longest, age, interval, waiting, translation] = samples[language];
+      const timestamp = '2026-12-03T07:47:17.000Z';
+      if (pathname.endsWith('.md')) return new Response([
+        '# Reset samples', '', '## Latest', '', `**${age}** · \`${timestamp}\` · Regular`, '', `## ${heading}`, '',
+        `- **${count}:** 1`, `- **${average}:** ${interval}`, `- **${longest}:** ${waiting}`,
+      ].join('\n'));
+      return Response.json({ events: [{ tweet_id: '2128395632465576043', announced_at: timestamp, reset_type: 'regular',
+        text: samples.en[7], display_text: translation }], stats: { total: 1, last_reset_at: timestamp } });
+    };
+  }, resetSamples);
+}
+
+// 六语验收动态公告、来源显示值、英文原文的朗读语言，以及窄窗宽度。
+async function checkResets(page, locale) {
+  const source = locale === 'zh-HK' ? 'zh-TW' : locale.startsWith('zh-') ? locale : locale.split('-')[0];
+  const [, , , , age, average, longest, translation] = resetSamples[source];
+  const { messages } = languageFor(locale).catalog;
+  await page.locator('[data-tab="reset-tracker"]').click();
+  assert.equal(await page.locator('#title').textContent(), messages['resets.title']);
+  assert.equal(await page.locator('#reset-refresh').textContent().then((value) => value.trim()), messages['resets.refresh']);
+  await page.locator('#reset-last-relative').filter({ hasText: age }).waitFor();
+  assert.equal(await page.locator('#reset-average').textContent(), average);
+  assert.equal(await page.locator('#reset-longest').textContent(), longest);
+  const announcement = page.locator('.reset-record').first();
+  assert.equal(await announcement.locator('.reset-message').textContent(), translation);
+  assert.equal(await announcement.locator('.reset-message').getAttribute('lang'), source);
+  assert.equal(await announcement.locator('.reset-original').isVisible(), source !== 'en');
+  assert.equal(await announcement.locator('.reset-original-text').getAttribute('lang'), 'en');
+  assert.equal(await announcement.locator('.reset-original-text').textContent(), resetSamples.en[7]);
+  assert.equal(await page.locator('#reset-weekdays span').count(), 7);
+  assert.equal(await page.locator('#content-scroll').evaluate((scroll) => scroll.scrollWidth > scroll.clientWidth + 1), false);
+}
+
 // 使用旧版无语言字段的设置启动，桌宠与管理窗口从同一组真实入口读取偏好。
 async function launch() {
   application = await electron.launch({
@@ -180,6 +229,7 @@ try {
   if (preview) await fs.mkdir(preview, { recursive: true });
   await fs.writeFile(preferences, JSON.stringify({ mode: 'desktop', notifications: false, motion: false }));
   const page = await launch();
+  await mockResetSource();
   // 没有语言字段的旧设置也要跟随系统，管理窗口和托盘应使用同一套词条。
   const preferred = await application.evaluate(({ app }) => app.getPreferredSystemLanguages()[0] || app.getLocale());
   const detected = systemLocaleFor(preferred, process.platform === 'linux' ? env : undefined);
@@ -193,10 +243,11 @@ try {
   assert.equal(await page.locator('#interface-language-value').textContent(), messages['language.system']);
   await chooseLanguage(page, 'zh-CN');
   assert.deepEqual(await page.locator('.main-nav button').allTextContents().then((names) => names.map((name) => name.trim())),
-    ['账户总览', '用量账本', '账号测智', '陪伴配置', '更新日志', '系统设置']);
+    ['账户总览', '用量账本', '账号测智', '陪伴配置', '重置检测', '更新日志', '系统设置']);
   await checkChangelog(page, 'zh-CN');
   await checkReleaseIcon(page);
   await checkStaticTimeline(page);
+  await checkResets(page, 'zh-CN');
   // 用同一套真实表单依次保存六种语言中的每个可选项。
   const otherLocales = languageOptions().map(({ locale }) => locale).filter((locale) => !['zh-CN', 'en-US'].includes(locale));
   for (const value of [...otherLocales, 'en-US']) {
@@ -205,6 +256,7 @@ try {
     assert.equal(await page.locator('#toast').textContent(), messages['dashboard.settings-saved']);
     assert.equal(await page.locator('#bubble-template').inputValue(), messages['bubble.default-template']);
     await checkChangelog(page, value);
+    await checkResets(page, value);
   }
   // 确认动态页面、桌面菜单和语录均读取同一语言选择。
   for (const [view, heading] of [['overview', 'Account Overview'], ['usage', 'Usage Ledger'],
@@ -234,7 +286,7 @@ try {
   await chooseLanguage(reopened, SYSTEM_LOCALE, detected);
   assert.equal(JSON.parse(await fs.readFile(preferences, 'utf8')).motion, false);
   assert.deepEqual(errors, []);
-  console.log('跟随系统、手动语言持久化、时间轴静态显示、发布链接及六种语言离线历史均通过。');
+  console.log('跟随系统、语言持久化、时间轴及六种语言的发布历史和重置检测均通过。');
 } finally {
   await application?.close().catch(() => {});
   await fs.rm(directory, { recursive: true, force: true });

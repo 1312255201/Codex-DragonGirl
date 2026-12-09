@@ -20,6 +20,7 @@ import { StartupRegistration } from '../core/startup-registration.js';
 import { linuxLaunchPath, superviseLinuxStartup } from './linux-startup.js';
 import { SettingsStore } from '../core/settings.js';
 import { AppUpdates } from '../core/app-updates.js';
+import { ResetTracker } from '../core/reset-tracker.js';
 import { fetchUpdateResource, markUpdateDownload, launchWindowsUpdate } from './update-platform.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -186,11 +187,14 @@ if (process.platform === 'linux' && process.argv.includes(LINUX_STARTUP_WATCH)) 
         const updates = new AppUpdates({ current: app.getVersion(), directory: path.join(app.getPath('userData'), 'updates'),
           installed: process.platform === 'win32' && existsSync(path.join(path.dirname(process.execPath), 'Uninstall DragonGirl.exe')),
           fetch: fetchUpdateResource, markDownload: markUpdateDownload, openFile: openUpdateFile, openPage: (url) => shell.openExternal(url) });
-        dashboard = new Dashboard(monitor, companion, startup, updates, new ReleaseHistory(testMode ? null : fetchUpdateResource), systemLocale);
+        // 公告和统计只请求第三方公开数据，隔离测试通过主进程注入应答。
+        const resets = new ResetTracker(app.getPath('userData'), { fetch: testMode ? null : (url, options) => net.fetch(url, options) });
+        dashboard = new Dashboard(monitor, companion, startup, updates, new ReleaseHistory(testMode ? null : fetchUpdateResource), systemLocale, resets);
         // 隔离桌面测试自行注入发布数据，正常启动及长期运行自动检测新版本。
         if (!testMode) updates.start();
         globalThis.__dragonGirlApp = { monitor, dashboard, companion, startup };
         await monitor.start();
+        await resets.start();
         if (startup.reason === 'manual') await dashboard.open();
       }
       await reportLaunch('ready');

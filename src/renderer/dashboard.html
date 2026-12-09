@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="dragon-config.css" />
     <link rel="stylesheet" href="app-updates.css" />
     <link rel="stylesheet" href="changelog.css" />
+    <link rel="stylesheet" href="reset-tracker.css" />
   </head>
   <body>
     <!-- macOS 标题栏的可视文字复用窗口标题，原生按钮位于页面拖拽区之外。 -->
@@ -56,6 +57,12 @@
             <path d="M12 7c-4 0-7 3-7 6.5 0 4 3.4 6.5 7 6.5s7-2.5 7-6.5C19 10 16 7 12 7zM9 13v1m6-1v1" />
           </svg><span data-i18n="ui.companion-setup"></span>
         </button>
+        <button data-tab="reset-tracker">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="5" width="16" height="16" rx="2" />
+            <path d="M8 3v4m8-4v4M4 10h16m-8 3v3l2 1" />
+          </svg><span data-i18n="resets.title"></span>
+        </button>
         <button data-tab="changelog">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 5V19M13 5h6m-6 7h6m-6 7h6" />
@@ -94,6 +101,13 @@
           <button id="changelog-github" type="button">
             <span data-i18n="changelog.github"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5m0-5-8 8m8 1v5H5V5h5" /></svg>
+          </button>
+        </div>
+        <div id="reset-actions" hidden>
+          <span id="reset-sync" class="reset-sync hint" role="status"></span>
+          <button id="reset-refresh" class="primary" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M18 17A7 7 0 0 1 6 18l-2-3" /></svg>
+            <span data-i18n="resets.refresh"></span>
           </button>
         </div>
       </header>
@@ -703,6 +717,15 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-copy">
+                      <label for="reset-reminders" data-i18n="resets.reminders"></label>
+                      <p data-i18n="resets.reminders-description"></p>
+                    </div>
+                    <div class="setting-control">
+                      <input id="reset-reminders" class="switch" type="checkbox" role="switch" />
+                    </div>
+                  </div>
+                  <div class="setting-row">
+                    <div class="setting-copy">
                       <label for="subagent-notifications" data-i18n="ui.subagent-completion-alerts"></label>
                       <p data-i18n="ui.show-a-separate-alert-for-each-completed"></p>
                     </div>
@@ -1050,6 +1073,68 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg>
               </button>
             </div>
+          </section>
+          <section id="reset-tracker" class="view" aria-labelledby="title" hidden>
+            <div class="panel reset-latest">
+              <div class="reset-latest-heading">
+                <h2 data-i18n="resets.last"></h2><span id="reset-last-kind" class="reset-kind" hidden></span>
+              </div>
+              <button id="reset-last-link" class="reset-post-button" type="button" hidden data-i18n="resets.original"></button>
+              <strong id="reset-last-relative" class="reset-hero-figure">—</strong>
+              <time id="reset-last-time">—</time>
+            </div>
+
+            <article id="reset-scheduled" class="panel reset-scheduled" hidden>
+              <div>
+                <h2 data-i18n="resets.scheduled"></h2>
+                <p id="reset-scheduled-time"></p>
+                <p id="reset-scheduled-text" class="reset-message"></p>
+                <div id="reset-scheduled-original" class="reset-original" hidden>
+                  <span class="reset-original-label" data-i18n="resets.english-original"></span><p class="reset-original-text"></p>
+                </div>
+              </div>
+              <button id="reset-scheduled-link" class="reset-post-button" type="button" data-i18n="resets.original"></button>
+            </article>
+
+            <div class="metrics reset-metrics">
+              <div class="metric"><span class="metric-label" data-i18n="resets.count"></span><strong id="reset-count" class="metric-value">—</strong></div>
+              <div class="metric"><span class="metric-label" data-i18n="resets.average"></span><strong id="reset-average" class="metric-value">—</strong></div>
+              <div class="metric"><span class="metric-label" data-i18n="resets.longest"></span><strong id="reset-longest" class="metric-value">—</strong></div>
+            </div>
+
+            <section class="panel reset-calendar" aria-labelledby="reset-calendar-title">
+              <div class="panel-heading">
+                <div class="reset-calendar-heading"><h2 id="reset-calendar-title" data-i18n="resets.calendar"></h2><span id="reset-timezone" class="hint"></span></div>
+                <div class="reset-legend">
+                  <span><i class="reset-swatch" data-kind="regular" aria-hidden="true"></i><span data-i18n="resets.regular"></span></span>
+                  <span><i class="reset-swatch" data-kind="banked" aria-hidden="true"></i><span data-i18n="resets.banked"></span></span>
+                  <span><i class="reset-swatch" data-kind="both" aria-hidden="true"></i><span data-i18n="resets.both"></span></span>
+                  <span><i class="reset-swatch" aria-hidden="true"></i><span data-i18n="resets.no-record"></span></span>
+                </div>
+              </div>
+              <div id="reset-heatmap" class="reset-heatmap" hidden>
+                <div id="reset-weekdays" class="reset-weekdays" aria-hidden="true"></div>
+                <div id="reset-calendar-scroll" class="reset-calendar-scroll">
+                  <div id="reset-months" class="reset-months" aria-hidden="true"></div>
+                  <div id="reset-days" class="reset-days" aria-labelledby="reset-calendar-title" role="group"></div>
+                </div>
+              </div>
+              <!-- 同日有两种重置时可以分别打开每条原帖。 -->
+              <div id="reset-day-picker" class="reset-day-picker" popover="auto" role="dialog" aria-labelledby="reset-picker-date">
+                <h3 id="reset-picker-date"></h3>
+                <div id="reset-picker-posts" class="reset-picker-posts"></div>
+              </div>
+            </section>
+
+            <section class="reset-announcements" aria-labelledby="reset-announcements-title">
+              <div class="section-heading">
+                <h2 id="reset-announcements-title" data-i18n="resets.announcements"></h2>
+                <div class="reset-source"><span data-i18n="resets.source"></span>
+                  <button id="reset-source" class="reset-source-link" type="button">Codex Resets ↗</button></div>
+              </div>
+              <ol id="reset-announcements" class="reset-records" role="list"></ol>
+              <p id="reset-empty" class="reset-empty hint" hidden data-i18n="resets.empty"></p>
+            </section>
           </section>
           <section id="changelog" class="view" aria-labelledby="title" hidden>
             <ol class="release-timeline" id="release-timeline" role="list"></ol>

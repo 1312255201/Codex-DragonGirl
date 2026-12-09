@@ -39,6 +39,7 @@
 - **多实例总览**：自动发现默认目录、Cockpit 多开目录，也可手动添加；同一账户的共享额度会作提示。
 - **本机账本**：按日期、实例、模型、来源筛选，查看模型分布、年度活动热力图和会话明细，支持 CSV / JSON 导出。
 - **账号测智**：从账户总览选择实例，用鹈鹕动画或自定义提示词对比回答；支持共同模型与思考强度、并发、取消、动画预览和本地测试记录。
+- **重置检测**展示 Codex 的公开重置统计、日历和公告。可手动刷新，也可在「系统设置 → 声音」开启 Tibo 公告提醒。数据来自 [Codex Resets](https://codex-resets.com/zh-CN)。
 - **提醒与声音**：任务提醒独立检查会话日志，默认每 2 秒检查一次，可在「系统设置 → 声音」调到 2–60 秒。子代理完成提醒默认关闭，开启后逐个提示，主任务优先。支持任务异常、低额度和预算提醒，以及原声音效、事件音量、免打扰时段及自定义气泡。
 - **本地保存**：设置与统计保存在本机，支持设置导入导出、账本备份和重建。
 
@@ -65,11 +66,11 @@ Windows 请保留解压后的整个文件夹，程序需要旁边的运行时文
 
 ```sh
 # Ubuntu / Debian 系
-sudo apt install ./Codex-DragonGirl-1.9.2-Linux-x64.deb
+sudo apt install ./Codex-DragonGirl-1.9.3-Linux-x64.deb
 
 # AppImage 便携版
-chmod +x ./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
-./Codex-DragonGirl-1.9.2-Linux-x64.AppImage
+chmod +x ./Codex-DragonGirl-1.9.3-Linux-x64.AppImage
+./Codex-DragonGirl-1.9.3-Linux-x64.AppImage
 ```
 
 Linux 支持独立桌面、角色互动、额度气泡、本机用量和任务提醒。额度查询使用已安装并登录的 Codex CLI。Wayland 会话使用 XWayland 运行龙娘。窗口跟随适用于 Windows 和 macOS。托盘图标取决于桌面环境，重复打开龙娘可以呼出已有实例的管理窗口。

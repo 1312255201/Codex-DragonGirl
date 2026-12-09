@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld(
     onDashboardSystemTheme: (listener) => subscribe('dg:dashboard-system-theme', listener),
     // 更新窗口只订阅主进程已经筛选的发布状态。
     onAppUpdate: (listener) => subscribe('dg:update-state', listener),
+    // 重置页面只订阅主进程校验过的公开公告。
+    onResetTracker: (listener) => subscribe('dg:reset-tracker', listener),
     onAccountTests: (listener) => subscribe('dg:account-tests', listener),
     onSound: (listener) => subscribe('dg:sound', listener),
     onExpression: (listener) => subscribe('dg:expression', listener),

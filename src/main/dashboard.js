@@ -9,7 +9,7 @@ import { on } from 'node:events';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../core/settings.js';
+import { DEFAULT_SETTINGS, isQuiet, normalizeSettings } from '../core/settings.js';
 import { LINUX_APP_ICON } from '../core/platform.js';
 import { completionBubble, planLabel, instanceLabel, quotaAvailableWindows, quotaDisplayWindows, windowLabel } from '../shared/presentation.js';
 import { Companion, companionAppearance } from './companion.js';
@@ -23,6 +23,7 @@ import { DRAGON_GEAR, parseDragonEyeColor } from '../shared/dragon-gear.js';
 import { kannaOutfit } from '../shared/kanna-outfits.js';
 import { findMaroOutfit } from '../shared/maro-outfits.js';
 import { resolveDashboardTheme } from '../shared/dashboard-theme.js';
+import { resetPostUrl } from '../shared/reset-history.js';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DASHBOARD_URL = 'dragon://app/src/renderer/dashboard.html';
 // 用量气泡沿用自己的紧凑数字精度，同一进程中的多个角色共用格式器。
@@ -56,12 +57,19 @@ function codexWindowFrame(codexProcess) {
 // 总览窗口统一管理 N 个采集源，桌宠窗口只负责各自展示和交互。
 export class Dashboard {
   // 绑定主角色、采集器和经过来源校验的界面命令。
-  constructor(monitor, primary, startup = null, updates = null, releaseHistory = null, systemLocale) {
+  constructor(monitor, primary, startup = null, updates = null, releaseHistory = null, systemLocale, resets = null) {
     this.monitor = monitor;
     this.primary = primary;
     this.startup = startup;
     this.updates = updates;
     this.releaseHistory = releaseHistory;
+    this.resets = resets;
+    // 每份公开快照仅发送给管理窗口，公告通知独立于正在显示的账户。
+    resets?.on('change', (state) => {
+      if (this.window && !this.window.isDestroyed()) this.window.webContents.send('dg:reset-tracker', state);
+    });
+    resets?.on('announcement', (record) => this.notifyReset(record));
+    resets?.setLocale(locale);
     // 独立推送更新进度，关闭面板时由主进程继续管理下载。
     updates?.on('change', (state) => this.sendUpdateState(state));
     this.pets = new Map();
@@ -123,6 +131,7 @@ export class Dashboard {
       const language = applyLanguage(value, systemLocale);
       if (language.locale === previous) return;
       if (this.window && !this.window.isDestroyed()) this.window.webContents.send('dg:locale', language);
+      this.resets?.setLocale(language.locale);
       for (const pet of [this.primary, ...this.pets.values()]) pet.updateLanguage(language);
     });
     monitor.on('update', (snapshot) => {
@@ -137,7 +146,10 @@ export class Dashboard {
     });
     monitor.on('windows', () => this.follow());
     // 休眠后的任务日志补查独立于账本，退出时移除监听。
-    this.onResume = () => monitor.reconcileTaskLogs();
+    this.onResume = () => {
+      monitor.reconcileTaskLogs();
+      this.resets?.schedule();
+    };
     powerMonitor.on('resume', this.onResume);
     // 先把提醒路由到对应实例，再用该角色的同一句台词填充气泡和系统通知。
     monitor.on('notice', (notice) => {
@@ -224,8 +236,9 @@ export class Dashboard {
     window.setMenuBarVisibility(false);
     // 原生隐藏和最小化时立即通知页面，页面可见性可能因系统或调试焦点而延迟变化。
     const publishVisibility = () => {
-      if (!window.webContents.isDestroyed())
-        window.webContents.send('dg:dashboard-visibility', window.isVisible() && !window.isMinimized());
+      const visible = window.isVisible() && !window.isMinimized();
+      if (!window.webContents.isDestroyed()) window.webContents.send('dg:dashboard-visibility', visible);
+      this.resets?.setVisible(visible && !!this.viewingResets);
     };
     for (const event of ['show', 'hide', 'minimize', 'restore']) window.on(event, publishVisibility);
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -255,7 +268,12 @@ export class Dashboard {
       screen.removeListener('display-removed', fit);
       screen.removeListener('display-metrics-changed', fit);
       nativeTheme.removeListener('updated', publishSystemTheme);
-      if (this.window === window) { this.window = null; this.opening = null; }
+      if (this.window === window) {
+        this.window = null;
+        this.opening = null;
+        this.viewingResets = false;
+        this.resets?.setVisible(false);
+      }
     });
     this.opening = window.loadURL(DASHBOARD_URL).then(async () => {
       if (this.stopping || window.isDestroyed()) return;
@@ -602,12 +620,38 @@ export class Dashboard {
     if (this.window && !this.window.isDestroyed()) this.window.webContents.send('dg:update-state', state);
   }
 
+  // 通知沿用系统开关与免打扰，点击只打开已校验的 Tibo 原帖。
+  notifyReset(record) {
+    const settings = this.monitor.settings;
+    if (this.stopping || !settings?.notifications || isQuiet(settings) || !Notification.isSupported()) return;
+    const url = resetPostUrl(record.url);
+    if (!url) return;
+    const title = Object.hasOwn(record, 'plannedAt') ? t('resets.scheduled')
+      : t(record.kind === 'banked' ? 'resets.banked' : 'resets.confirmed');
+    const notice = new Notification({ title, body: t('resets.notice'), silent: true });
+    notice.on('click', () => void shell.openExternal(url).catch(() => {}));
+    notice.show();
+  }
+
   // 固定命令表只暴露统计和本应用设置，禁止渲染层调用任意命令或修改 Codex 资料。
   async command(command, value) {
     if (this.stopping) throw new Error(t('dashboard.the-app-is-closing'));
     // 只从固定项目读取历史，外部地址通过版本标签生成。
     if (command === 'release-history') return (await this.releaseHistory?.read()) ?? [];
     if (command === 'open-release-history') return shell.openExternal(releaseUrl(value));
+    // 公告页面只传开关和记录编号，外部地址从已校验的来源记录取出。
+    if (command === 'reset-view') {
+      this.viewingResets = value === true;
+      return this.resets?.setVisible(this.viewingResets && !!this.window?.isVisible() && !this.window.isMinimized());
+    }
+    if (command === 'reset-refresh') return this.resets?.refresh();
+    if (command === 'reset-reminders') return this.resets?.setReminders(value === true);
+    if (command === 'reset-source' && this.resets) return shell.openExternal(this.resets.sourceUrl);
+    if (command === 'reset-post') {
+      const url = this.resets?.postUrl(value);
+      if (url) return shell.openExternal(url);
+      return;
+    }
     // 更新命令不接受界面指定的 URL、安装路径或命令行参数。
     if (command === 'update-status') return this.sendUpdateState(this.updates.state);
     if (command === 'update-check') return this.updates.check();
@@ -642,6 +686,7 @@ export class Dashboard {
       dashboardVisible: !!this.window?.isVisible() && !this.window.isMinimized(),
       systemDarkMode: nativeTheme.shouldUseDarkColors,
       language: languageFor(locale),
+      resetReminders: this.resets ? this.resets.remindersSince !== null : false,
       languages: languageOptions(),
     };
     if (command === 'refresh') return this.monitor.refreshAll();
@@ -797,6 +842,7 @@ export class Dashboard {
   // 退出前关闭所有附属角色，取消后台窗口资源。
   async stop() {
     this.stopping = true;
+    await this.resets?.stop();
     await this.releaseHistory?.stop();
     ipcMain.removeListener('dg:import-audio', this.onImportAudio);
     this.abortImports.abort();

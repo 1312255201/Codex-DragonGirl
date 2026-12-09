@@ -5,12 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dialogueLine } from '../src/shared/dialogue.js';
+import { dayKey, midnight } from '../src/shared/time.js';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   temp = await fs.mkdtemp(path.join(os.tmpdir(), 'dg-app-')),
   user = path.join(temp, 'user'),
   data = path.join(temp, 'data');
-// 主导航顺序是界面契约，更新日志和系统设置排在陪伴配置之后。
-const dashboardTabs = ['overview', 'usage', 'account-tests', 'dragon-config', 'changelog', 'settings'];
+// 主导航顺序是界面契约，重置检测位于陪伴配置和更新日志之间。
+const dashboardTabs = ['overview', 'usage', 'account-tests', 'dragon-config', 'reset-tracker', 'changelog', 'settings'];
 // 不预装用户音效，首次启动必须直接使用安装包中的九段原声。
 await fs.mkdir(data, { recursive: true });
 // 用旧版默认模板验证用量单位迁移，固定中文以核对中文界面内容。
@@ -460,6 +461,224 @@ try {
 } catch (e) {
   if (!application) throw e;
 }
+// 按标注验收三处位置，标准宽度和窄窗口共用同一组几何断言。
+async function assertResetPlacement() {
+  assert.ok(await page.evaluate(() => {
+    const card = document.querySelector('.reset-latest');
+    const cardRect = card.getBoundingClientRect();
+    const cardStyle = getComputedStyle(card);
+    const contentBottom = cardRect.bottom - parseFloat(cardStyle.borderBottomWidth) - parseFloat(cardStyle.paddingBottom);
+    const contentRight = cardRect.right - parseFloat(cardStyle.borderRightWidth) - parseFloat(cardStyle.paddingRight);
+    const heading = card.querySelector('h2').getBoundingClientRect();
+    const badge = document.querySelector('#reset-last-kind').getBoundingClientRect();
+    const date = document.querySelector('#reset-last-time').getBoundingClientRect();
+    const original = document.querySelector('#reset-last-link').getBoundingClientRect();
+    const sync = document.querySelector('.page-header #reset-sync').getBoundingClientRect();
+    const refresh = document.querySelector('#reset-refresh').getBoundingClientRect();
+    const middle = (rect) => rect.top + rect.height / 2;
+    return heading.right < badge.left && Math.abs(middle(heading) - middle(badge)) < 2
+      && date.top >= original.bottom && Math.abs(date.right - original.right) < 2
+      && Math.abs(date.bottom - contentBottom) < 1 && Math.abs(date.right - contentRight) < 1
+      && sync.right < refresh.left && Math.abs(middle(sync) - middle(refresh)) < 2;
+  }), '重置类型应在标题旁，具体时间应贴齐卡片右下角，同步状态应在刷新左侧');
+}
+
+// 验收日期格的最小边长、正方形比例及七个星期标签对齐。
+async function assertResetCalendarLayout() {
+  assert.deepEqual(await page.locator('#reset-weekdays > span').allTextContents(),
+    ['周一', '周二', '周三', '周四', '周五', '周六', '周日']);
+  const layout = await page.locator('#reset-calendar-scroll').evaluate((scroll) => {
+    const labels = Array.from(document.querySelector('#reset-weekdays').children);
+    const cells = scroll.querySelector('.reset-week').children;
+    const aligned = labels.every((label, index) => {
+      const text = label.getBoundingClientRect(), cell = cells[index].getBoundingClientRect();
+      return Math.abs(text.top + text.height / 2 - cell.top - cell.height / 2) < 1;
+    });
+    const readableSquares = Array.from(scroll.querySelectorAll('.reset-day')).every((cell) => {
+      const { width, height } = cell.getBoundingClientRect();
+      return width >= 11 && Math.abs(width - height) < 0.1;
+    });
+    const scrollbarHeight = parseFloat(getComputedStyle(scroll, '::-webkit-scrollbar').height);
+    return { aligned, readableSquares, scrollbarHeight, overflowX: getComputedStyle(scroll).overflowX };
+  });
+  assert.ok(layout.aligned, '七个星期标签应与日历行垂直居中');
+  assert.ok(layout.readableSquares, '所有日期格都应为边长至少 11 像素的正方形');
+  assert.equal(layout.overflowX, 'auto', '日历应在内容放不下时启用内部横向滚动');
+  assert.ok(layout.scrollbarHeight <= 6, '日历应使用细滚动条');
+}
+
+// 只检查管理页本身的横向溢出，日历内部仍可独立滚动。
+async function assertResetPageFits(position) {
+  const overflow = await page.locator('#content-scroll').evaluate((scroll) => scroll.scrollWidth - scroll.clientWidth);
+  assert.ok(overflow <= 1, `${position}时整页横向溢出 ${overflow} 像素`);
+}
+
+// 使用本地的公开公告样本验证打包窗口内的导航、日历、手动刷新和失败状态。
+async function verifyResetTracker() {
+  const zone = 'Asia/Shanghai', today = dayKey(Date.now(), zone);
+  const newestAt = midnight(today, zone), initialCount = 76;
+  await application.evaluate(({ shell }, { at, initialCount }) => {
+    const tracker = globalThis.__dragonGirlApp.dashboard.resets;
+    const entry = (id, at, kind) => ({ tweet_id: id, announced_at: new Date(at).toISOString(), reset_type: kind,
+      text: 'Reset confirmed.', display_text: '已确认重置完成。', source: 'webhook', tweet_url: `https://x.com/thsottiaux/status/${id}` });
+    // 覆盖多屏公告与跨年日历，让缩窗时同时存在已渲染和屏幕外的卡片。
+    const offsets = [0, 2, 6, 21, 49, 126, ...Array.from({ length: initialCount - 7 }, (_, index) => 132 + index * 4), 440];
+    const archive = offsets.map((days, index) =>
+      entry(String(2128395632465576049n - BigInt(index)), at - days * 86_400_000, index % 2 ? 'banked' : 'regular'));
+    archive[3].tweet_id = 'observed-test-date';
+    archive[3].source = 'observed';
+    const newEntry = entry('2128888888888888888', at + 60000, 'banked');
+    const fixture = globalThis.__resetFixture = { calls: 0, updated: false, offline: false, links: [], openExternal: shell.openExternal };
+    shell.openExternal = async (url) => { fixture.links.push(url); };
+    tracker.fetch = async (url) => {
+      fixture.calls++;
+      if (fixture.offline) throw new Error('模拟离线');
+      const records = fixture.updated ? [newEntry, ...archive] : archive;
+      const newest = records[0].announced_at;
+      if (url.endsWith('.md')) return new Response([
+        '# Codex Resets', '', '## 最近一次 Codex 额度重置', '', `**6天前** · \`${newest}\` · 常规重置`, '',
+        '## 当前状态', '', `- **重置次数:** ${records.length}`, '- **平均重置间隔:** 5.9天', '- **最长等待:** 67.7天',
+      ].join('\n'));
+      return Response.json({ events: records, scheduled: null, stats: { last_reset_at: newest, total: records.length } });
+    };
+  }, { at: newestAt, initialCount });
+  const nav = page.locator('.main-nav button');
+  assert.deepEqual(await nav.evaluateAll((buttons) => buttons.map((button) => button.dataset.tab)), dashboardTabs);
+  await page.locator('[data-tab="reset-tracker"]').click();
+  await page.getByRole('heading', { name: '重置检测', exact: true }).waitFor();
+  await until(async () => await page.locator('#reset-count').textContent() === String(initialCount), '重置记录未加载');
+  assert.equal(await page.locator('#reset-last-relative').textContent(), '6天前');
+  assert.equal(await page.locator('#reset-average').textContent(), '5.9天');
+  assert.equal(await page.locator('#reset-longest').textContent(), '67.7天');
+  assert.equal(await page.locator('.page-header').getByRole('button', { name: '刷新', exact: true }).count(), 1);
+  await assertResetPlacement();
+  await assertResetCalendarLayout();
+  await assertResetPageFits('标准窗口');
+  assert.ok(await page.locator('.reset-metrics .metric').evaluateAll((cards) => cards.every((card) => {
+    const style = getComputedStyle(card), neutral = getComputedStyle(document.querySelector('.reset-calendar')).backgroundColor;
+    return style.backgroundColor === neutral && style.backgroundImage === 'none';
+  })), '统计卡应使用中性底色');
+  const calendar = await page.locator('.reset-calendar').boundingBox();
+  const announcements = await page.locator('.reset-announcements').boundingBox();
+  assert.ok(calendar.y + calendar.height <= announcements.y && Math.abs(calendar.width - announcements.width) < 1);
+  await page.locator(`[data-reset-day="${today}"]`).click();
+  await until(() => application.evaluate(() => globalThis.__resetFixture.links[0]?.endsWith('/2128395632465576049')), '日历未打开 X 原帖');
+  assert.equal(await page.locator('.reset-record').count(), initialCount);
+  const first = page.locator('.reset-record').first();
+  await first.scrollIntoViewIfNeeded();
+  assert.equal(await first.locator('.reset-message').textContent(), '已确认重置完成。');
+  const english = first.locator('.reset-original-text');
+  assert.equal(await english.innerText(), 'Reset confirmed.');
+  assert.ok(await english.isVisible() && (await english.boundingBox()).y > (await first.locator('.reset-message').boundingBox()).y);
+  assert.equal(await first.locator('.reset-record-head').getByRole('button', { name: '在 X 查看' }).count(), 1);
+  // 站点返回同一批数据时，现有公告卡和阅读位置应继续复用。
+  const retainedCard = await first.elementHandle();
+  await page.locator('#reset-refresh').click();
+  await until(() => application.evaluate(() => globalThis.__resetFixture.calls === 4 && !globalThis.__dragonGirlApp.dashboard.resets.pending), '相同数据未刷新完成');
+  assert.ok(await retainedCard.evaluate((card) => card === document.querySelector('.reset-record')));
+  await retainedCard.dispose();
+  // 手动刷新重新查询来源，失败时明确标出缺失并清空失效的屏幕数据。
+  await application.evaluate(() => { globalThis.__resetFixture.updated = true; });
+  await page.locator('#reset-refresh').click();
+  await until(async () => await page.locator('#reset-count').textContent() === String(initialCount + 1), '手动刷新未同步新公告');
+  assert.equal(await application.evaluate(() => globalThis.__resetFixture.calls), 6);
+  // 同日两条不同类型的记录分别可达，点日历不会先打开浏览器或改动公告列表。
+  const mixed = page.locator(`[data-reset-day="${today}"][data-kind="both"]`);
+  assert.ok(await mixed.evaluate((cell) => getComputedStyle(cell).backgroundImage.includes('linear-gradient')));
+  await mixed.click();
+  const picker = page.locator('#reset-day-picker');
+  await picker.waitFor({ state: 'visible' });
+  assert.equal(await application.evaluate(() => globalThis.__resetFixture.links.length), 1);
+  await picker.getByRole('button', { name: /常规重置/ }).click();
+  await until(() => application.evaluate(() => globalThis.__resetFixture.links[1]?.endsWith('/2128395632465576049')), '双色格未打开常规重置原帖');
+  await mixed.click();
+  await picker.getByRole('button', { name: /备用重置/ }).click();
+  await until(() => application.evaluate(() => globalThis.__resetFixture.links[2]?.endsWith('/2128888888888888888')), '双色格未打开备用重置原帖');
+  assert.equal(await page.locator('.reset-record').count(), initialCount + 1);
+  await application.evaluate(() => { globalThis.__resetFixture.offline = true; });
+  await page.locator('#reset-refresh').click();
+  await until(async () => /暂时无法/.test(await page.locator('#reset-sync').textContent()), '离线刷新未标出来源异常');
+  assert.equal(await page.locator('#reset-count').textContent(), '—');
+  assert.equal(await page.locator('.reset-record').count(), 0);
+  await application.evaluate(() => { globalThis.__resetFixture.offline = false; });
+  await page.locator('#reset-refresh').click();
+  await until(async () => /上次同步/.test(await page.locator('#reset-sync').textContent()), '重连未恢复公告同步');
+  assert.equal(await page.getByRole('switch', { name: 'Tibo 重置公告通知' }).count(), 0);
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator('[data-settings-tab="sound"]').click();
+  const reminders = page.getByRole('switch', { name: 'Tibo 重置公告通知' });
+  const cache = path.join(data, 'reset-tracker.json');
+  await reminders.check();
+  await until(async () => Number.isFinite(JSON.parse(await fs.readFile(cache, 'utf8')).remindersSince), '提醒未按开关写入磁盘');
+  await reminders.uncheck();
+  await until(async () => JSON.parse(await fs.readFile(cache, 'utf8')).remindersSince === null, '关闭提醒未保存');
+  await page.locator('[data-settings-tab="appearance"]').click();
+
+  // 可选截图使用实际主题与原生窗口尺寸，交互测试不依赖截图目录。
+  const screenshots = process.env.DRAGONGIRL_RESET_SCREENSHOTS;
+  if (process.argv.includes('--reset-tracker-only')) {
+    await page.locator('[data-tab="reset-tracker"]').click();
+    await page.locator('.reset-record').first().waitFor();
+    if (screenshots) {
+      await fs.mkdir(screenshots, { recursive: true });
+      await page.screenshot({ path: path.join(screenshots, 'reset-light.png'), animations: 'disabled' });
+    }
+    await page.locator('[data-tab="settings"]').click();
+    await page.locator('[data-settings-tab="appearance"]').click();
+    await choose('#interface-theme', 'dark');
+    await page.locator('#save-settings').click();
+    await page.waitForFunction(() => document.documentElement.dataset.dashboardTheme === 'dark');
+    await page.locator('[data-tab="reset-tracker"]').click();
+    const contentScroll = page.locator('#content-scroll');
+    const lastAnnouncement = page.locator('.reset-record').last();
+    // 先在宽窗显示底部公告，再让它滚出视区，覆盖浏览器保留的卡片尺寸。
+    await lastAnnouncement.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await contentScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
+    await until(() => lastAnnouncement.locator('.reset-message').evaluate((message) => !message.checkVisibility({ contentVisibilityAuto: true })),
+      '底部公告未滚出渲染范围');
+    for (const width of [1020, 900]) {
+      // 按原生内容宽度验收，Windows 和 Linux 的边框占用可能不同。
+      const contentWidth = await application.evaluate((_, width) => {
+        const window = globalThis.__dragonGirlApp.dashboard.window;
+        window.setSize(width, 730);
+        return window.getContentSize()[0];
+      }, width);
+      await page.waitForFunction((expected) => innerWidth === expected, contentWidth);
+      await assertResetCalendarLayout();
+      await assertResetPageFits(`窗口缩到 ${width} 像素`);
+    }
+    await assertResetPlacement();
+    assert.ok(await page.locator(`[data-reset-day="${today}"]`).evaluate((button) => {
+      const cell = button.getBoundingClientRect(), container = document.querySelector('#reset-calendar-scroll').getBoundingClientRect();
+      return cell.left >= container.left && cell.right <= container.right;
+    }), '窄窗口应默认显示日历最新一端');
+    assert.ok(await page.locator('#reset-calendar-scroll').evaluate((scroll) => {
+      const latestEnd = scroll.scrollLeft;
+      scroll.scrollLeft = -scroll.scrollWidth;
+      const earlierEnd = scroll.scrollLeft;
+      scroll.scrollLeft = latestEnd;
+      return earlierEnd < latestEnd;
+    }), '窄窗口应能滚动查看早期记录');
+    await assertResetPageFits('日历横向滚动');
+    await page.locator('#toast').evaluate((toast) => { toast.hidden = true; });
+    if (screenshots) await page.screenshot({ path: path.join(screenshots, 'reset-dark-narrow.png'), animations: 'disabled' });
+    await mixed.click();
+    await picker.waitFor({ state: 'visible' });
+    if (screenshots) await page.screenshot({ path: path.join(screenshots, 'reset-mixed-narrow.png'), animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    assert.equal(await mixed.getAttribute('aria-expanded'), 'false');
+    await lastAnnouncement.scrollIntoViewIfNeeded();
+    await assertResetPageFits('滚到较早公告');
+    await contentScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
+    await assertResetPageFits('向上返回日历');
+  }
+  await page.locator('[data-tab="overview"]').click();
+  await until(() => application.evaluate(() => !globalThis.__dragonGirlApp.dashboard.resets.visible), '关闭重置页后还在轮询');
+  await application.evaluate(({ shell }) => { shell.openExternal = globalThis.__resetFixture.openExternal; });
+}
+
 // 从真实管理窗口进入共用的五实例数据场景，定向验收结束后同样走统一清理流程。
 async function verifyDashboard() {
   await until(
@@ -471,6 +690,12 @@ async function verifyDashboard() {
   // 侧栏必须显示运行包的版本，源码运行与解压后的发行包都走真实 IPC 验收。
   const version = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version;
   await until(async () => await page.locator('.brand #app-version').textContent() === `v${version}`, '侧栏版本号未显示或与安装包不符');
+  if (!process.argv.includes('--reset-tooltip-only')) await verifyResetTracker();
+  if (process.argv.includes('--reset-tracker-only')) {
+    assert.deepEqual(errors, []);
+    console.log('重置检测验收通过：来源原值、通栏日历、X 跳转、双语公告、手动刷新、异常状态和提醒设置。');
+    return;
+  }
   // 旧配置没有角色字段时，完整应用与实际窗口仍必须默认使用龙娘。
   assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.monitor.settings.characterId), 'dragon');
   assert.equal(await application.evaluate(() => globalThis.__dragonGirlApp.companion.characterModel().asset),
@@ -1183,6 +1408,7 @@ async function verifyDashboard() {
         pagedThreads: 45,
         checks: [
           '侧栏显示实际应用版本号',
+          '通栏日历与 X 跳转、来源统计原值、双语公告、刷新和缺失状态、桌面提醒设置',
           'Plus、Pro 100、Pro 200、Pro 500 原名与未知套餐保留',
           '重置卡悬停与键盘明细、轻微滚动和后台刷新保持、滚出视区收起',
           '真实 RPC 读取重置卡详情并排除已使用卡',
