@@ -6,7 +6,15 @@ import { registerHooks } from 'node:module';
 const electron = 'data:text/javascript,' + encodeURIComponent(`
   import { EventEmitter } from 'node:events';
   export const screen = new EventEmitter(), powerMonitor = new EventEmitter();
-  export const BrowserWindow = {}, Menu = {}, Tray = {}, globalShortcut = {}, app = {}, ipcMain = {};
+  export const Menu = {}, Tray = {}, globalShortcut = {}, app = {}, ipcMain = {};
+  export class BrowserWindow extends EventEmitter {
+    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, send() {} });
+    mouseEvents = [];
+    isDestroyed() { return false; }
+    isVisible() { return true; }
+    setAlwaysOnTop() {}
+    setIgnoreMouseEvents(ignore, options) { this.mouseEvents.push({ ignore, forward: options.forward }); }
+  }
   export const nativeImage = { createFromPath: () => ({ isEmpty: () => false,
     getSize: () => ({ width: 400, height: 350 }) }) };
 `);
@@ -41,6 +49,26 @@ function mockWindow(initialBounds) {
     webContents: { send: () => {} },
   };
 }
+
+test('Windows 气泡创建及恢复穿透时均关闭 Electron 的鼠标转发', (t) => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  const pet = new Companion('input-test');
+  t.after(() => {
+    Object.defineProperty(process, 'platform', platform);
+    Companion.registry.delete(pet);
+  });
+  const bubble = pet.createWindow('bubble', { x: 0, y: 0, width: 100, height: 100 });
+  pet.ready.add('bubble');
+  pet.bubbleVisible = true;
+  pet.setInteractive('bubble', true);
+  pet.setInteractive('bubble', false);
+  assert.deepEqual(bubble.mouseEvents, [
+    { ignore: true, forward: false },
+    { ignore: false, forward: false },
+    { ignore: true, forward: false },
+  ]);
+});
 
 // 独立桌面锚点留在主屏，Codex 宿主始终位于副屏。
 async function fixture(t, follow = true) {

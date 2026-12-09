@@ -216,7 +216,6 @@ export class Companion {
     window.setAlwaysOnTop(!(this.followMode || this.suppressedByFollow), 'floating');
     if (process.platform === 'darwin')
       window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-    window.setIgnoreMouseEvents(true, { forward: true });
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     recoverWindowRenderer(window, `${ORIGIN}/src/renderer/${view}.html`, () => this.stopping, () => {
@@ -237,7 +236,7 @@ export class Companion {
     // 鼠标静止时新出现的气泡也要重新命中；显示后立即纠正系统可能提升的窗口层级。
     window.on('show', () => { this.syncWindowStacking(true); this.pollCursor(true); });
     this.windows.set(view, window);
-    this.interactive.set(view, false);
+    this.setInteractive(view, false);
     return window;
   }
 
@@ -782,7 +781,8 @@ export class Companion {
     }
     this.interactive.set(view, next);
     if (!next) this.cursorPositions.delete(view);
-    window.setIgnoreMouseEvents(!next, { forward: true });
+    // Windows 的 Electron 转发会让系统鼠标输入等待主线程的低级钩子；穿透时由 pollCursor 提供坐标。
+    window.setIgnoreMouseEvents(!next, { forward: process.platform !== 'win32' });
     // 原生轮询或隐藏操作可能主动释放输入，回传实际状态避免渲染层缓存过期后无法重新进入。
     if (this.ready.has(view)) window.webContents.send('dg:input-state', next);
   }
